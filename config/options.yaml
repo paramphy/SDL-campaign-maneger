@@ -1,0 +1,42 @@
+substrates:
+- label: Fused silica
+  value: Fused silica
+- label: Glass
+  value: Glass
+- label: Silicon
+  value: Silicon
+- label: Other approved material
+  value: Other approved material
+geometries:
+- label: Circular
+  value: Circular
+- label: Rectangular
+  value: Rectangular
+deposition_methods:
+- label: Sputtering
+  value: Sputtering
+- label: Co-sputtering
+  value: Co-sputtering
+- label: Thermal evaporation
+  value: Thermal evaporation
+processing_methods:
+- label: Sulfurization
+  value: Sulfurization
+- label: Oxidation
+  value: Oxidation
+- label: Annealing
+  value: Annealing
+atmospheres:
+- label: Sulfur vapour
+  value: Sulfur vapour
+- label: Argon
+  value: Argon
+- label: Nitrogen
+  value: Nitrogen
+- label: Oxygen
+  value: Oxygen
+- label: Vacuum
+  value: Vacuum
+- label: H₂S
+  value: H2S
+coordinate_unit: mm

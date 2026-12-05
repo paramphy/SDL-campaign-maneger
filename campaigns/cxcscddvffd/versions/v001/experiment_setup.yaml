@@ -1,0 +1,61 @@
+schema_version: '1.0'
+campaign:
+  id: cxcscddvffd
+  name: sffsfssf
+  researcher: asasa
+  objective: asas
+  notes: as
+materials:
+  elements:
+  - Fe
+  - Co
+  - Ni
+  - Os
+  - Ir
+  - Au
+  - Hs
+  - Mt
+  - Ds
+  material_system: daad
+  candidate_phases:
+  - ada
+  candidate_compositions:
+  - adad
+computational:
+  materials_project:
+    enabled: true
+  mattersim:
+    enabled: true
+  calphad:
+    enabled: true
+synthesis:
+  deposition:
+    enabled: true
+    method: Sputtering
+    source_materials:
+    - ad
+    substrate: ad
+    sample_geometry: adad
+    recipe_reference: adada
+  post_processing:
+    enabled: true
+    method: Sulfurization
+    atmosphere: ad
+    target_temperature_c: 400.0
+    duration_min: 6.0
+    recipe_reference: as
+    notes: as
+characterization:
+- technique: hyperspectral_reflection
+  enabled: true
+- technique: hyperspectral_transmission
+  enabled: true
+- technique: sheet_resistance_dark
+  enabled: true
+- technique: sheet_resistance_illuminated
+  enabled: true
+- technique: xrd
+  enabled: true
+measurement_coordinates:
+- as
+characterization_notes: as

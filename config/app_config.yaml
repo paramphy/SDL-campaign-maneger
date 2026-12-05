@@ -1,0 +1,9 @@
+# Local development default: YAML files are saved under ./campaigns on this server.
+# Before multi-user lab deployment, change this to the real SMB UNC path, e.g.
+# storage_root: '\\FILESERVER\SDL\Campaign_Manager\campaigns'
+storage_root: campaigns
+# SQLite stays on the Campaign Manager computer, not on the SMB share.
+database_path: 'data/campaigns.db'
+host: '0.0.0.0'
+port: 8000
+session_cookie_secure: false

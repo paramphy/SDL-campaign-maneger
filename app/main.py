@@ -192,15 +192,41 @@ def form_to_config(f):
     )
     atmosphere = approved("atmosphere", "atmospheres", "RTP atmosphere")
 
+    # Element-wise stoichiometric coefficients are optional, but if supplied
+    # must be positive finite numbers and must belong to selected elements.
+    stoichiometry = {}
+    for symbol in elements:
+        raw = f.get(f"stoichiometry_{symbol}", "").strip()
+        if raw:
+            try:
+                coefficient = float(raw)
+            except ValueError:
+                raise ValueError(f"Stoichiometry for {symbol} must be a number.")
+            if not math.isfinite(coefficient) or coefficient <= 0:
+                raise ValueError(f"Stoichiometry for {symbol} must be greater than zero.")
+            stoichiometry[symbol] = coefficient
+
+    areal_density = positive_number("areal_density_value", "Areal density")
+    areal_density_unit = f.get("areal_density_unit", "atoms/cm2")
+    if areal_density_unit not in {"atoms/cm2", "mg/cm2"}:
+        raise ValueError("Select a valid areal-density unit.")
+
     # Recipe references remain optional. They are references, not required fields.
     temperature = positive_number("temperature", "RTP temperature")
     duration = positive_number("duration", "RTP duration")
+    cooling_rate = positive_number("cooling_rate", "RTP cooling rate")
 
-    chars = [
-        "hyperspectral_reflection", "hyperspectral_transmission",
-        "sheet_resistance_dark", "sheet_resistance_illuminated",
-        "xrd", "raman", "sem_eds", "profilometry"
-    ]
+    hyperspectral_enabled = checked("hyperspectral_enabled")
+    hyperspectral_mode = f.get("hyperspectral_mode", "reflection_and_transmission")
+    if hyperspectral_mode not in {"reflection_only", "reflection_and_transmission"}:
+        raise ValueError("Select a valid hyperspectral acquisition mode.")
+
+    sheet_resistance_enabled = checked("sheet_resistance_enabled")
+    sheet_resistance_condition = f.get("sheet_resistance_condition", "both")
+    if sheet_resistance_condition not in {"dark_only", "illuminated_only", "both"}:
+        raise ValueError("Select a valid sheet-resistance measurement condition.")
+
+    other_chars = ["xrd", "raman", "sem_eds", "profilometry"]
 
     cfg = {
         "schema_version": "1.0",
@@ -209,7 +235,13 @@ def form_to_config(f):
             "objective": txt("objective"), "notes": txt("campaign_notes")
         },
         "materials": {
-            "elements": elements, "material_system": txt("material_system"),
+            "elements": elements,
+            "stoichiometry": stoichiometry,
+            "areal_density": (
+                {"value": areal_density, "unit": areal_density_unit}
+                if areal_density is not None else None
+            ),
+            "material_system": txt("material_system"),
             "candidate_phases": comma("candidate_phases"),
             "candidate_compositions": [
                 line.strip() for line in f.get("candidate_compositions", "").splitlines()
@@ -238,14 +270,24 @@ def form_to_config(f):
                 "atmosphere": atmosphere,
                 "target_temperature_c": temperature,
                 "duration_min": duration,
+                "cooling_rate_c_per_min": cooling_rate,
                 "recipe_reference": txt("processing_recipe"),
                 "notes": txt("processing_notes")
             }
         },
-        "characterization": [
-            {"technique": key, "enabled": True}
-            for key in chars if checked(key)
-        ],
+        "characterization": (
+            ([{
+                "technique": "hyperspectral",
+                "enabled": True,
+                "mode": hyperspectral_mode
+            }] if hyperspectral_enabled else [])
+            + ([{
+                "technique": "sheet_resistance",
+                "enabled": True,
+                "condition": sheet_resistance_condition
+            }] if sheet_resistance_enabled else [])
+            + [{"technique": key, "enabled": True} for key in other_chars if checked(key)]
+        ),
         "measurement_coordinates": coordinates("measurement_coordinates"),
         "characterization_notes": txt("characterization_notes")
     }

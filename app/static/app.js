@@ -6,11 +6,52 @@ document.addEventListener("DOMContentLoaded", () => {
   const chips = document.getElementById("selected-elements");
   const cells = [...document.querySelectorAll(".element-cell[data-search]")];
   const filters = [...document.querySelectorAll(".category-filter")];
+  const stoichContainer = document.getElementById("stoichiometry-fields");
   let activeCategory = "all";
+  let stoichValues = {};
+  if (stoichContainer) {
+    try { stoichValues = JSON.parse(stoichContainer.dataset.stoich || "{}"); } catch (_) {}
+  }
+
+  function renderStoichiometry(selected) {
+    if (!stoichContainer) return;
+    const previous = {};
+    stoichContainer.querySelectorAll("input[name^='stoichiometry_']").forEach((input) => {
+      previous[input.name.replace("stoichiometry_", "")] = input.value;
+    });
+    stoichContainer.replaceChildren();
+    selected.forEach((input) => {
+      const symbol = input.value;
+      const col = document.createElement("div");
+      col.className = "col-6 col-md-3 col-lg-2";
+      const label = document.createElement("label");
+      label.className = "form-label small";
+      label.textContent = `${symbol} coefficient`;
+      label.htmlFor = `stoich-${symbol}`;
+      const field = document.createElement("input");
+      field.className = "form-control form-control-sm";
+      field.type = "number";
+      field.min = "0";
+      field.step = "any";
+      field.name = `stoichiometry_${symbol}`;
+      field.id = `stoich-${symbol}`;
+      field.placeholder = "Optional";
+      field.value = previous[symbol] ?? stoichValues[symbol] ?? "";
+      col.append(label, field);
+      stoichContainer.append(col);
+    });
+    if (!selected.length) {
+      const note = document.createElement("div");
+      note.className = "form-text";
+      note.textContent = "Select elements above to enter stoichiometric coefficients.";
+      stoichContainer.append(note);
+    }
+  }
 
   function renderSelected() {
     const selected = elements.filter((input) => input.checked);
     if (count) count.textContent = String(selected.length);
+    renderStoichiometry(selected);
     if (!chips) return;
     chips.replaceChildren();
     if (!selected.length) {

@@ -1,26 +1,19 @@
 schema_version: '1.0'
 campaign:
-  id: cxcscddvffd
-  name: sffsfssf
-  researcher: asasa
-  objective: asas
-  notes: as
+  id: xxx
+  name: xxx
+  researcher: xx
+  objective: xxx
+  notes: xx
 materials:
   elements:
+  - Cr
   - Fe
-  - Co
-  - Ni
-  - Os
-  - Ir
-  - Au
-  - Hs
-  - Mt
-  - Ds
-  material_system: daad
+  material_system: xx
   candidate_phases:
-  - ada
+  - xx
   candidate_compositions:
-  - adad
+  - xx
 computational:
   materials_project:
     enabled: true
@@ -33,18 +26,17 @@ synthesis:
     enabled: true
     method: Sputtering
     source_materials:
-    - ad
-    substrate: ad
-    sample_geometry: adad
-    recipe_reference: adada
+    - xx
+    substrate: Fused silica
+    sample_geometry: Circular
   post_processing:
     enabled: true
-    method: Sulfurization
-    atmosphere: ad
-    target_temperature_c: 400.0
-    duration_min: 6.0
-    recipe_reference: as
-    notes: as
+    method: Annealing
+    atmosphere: Argon
+    target_temperature_c: 500.0
+    duration_min: 30.0
+    recipe_reference: xx
+    notes: xx
 characterization:
 - technique: hyperspectral_reflection
   enabled: true
@@ -56,6 +48,4 @@ characterization:
   enabled: true
 - technique: xrd
   enabled: true
-measurement_coordinates:
-- as
-characterization_notes: as
+measurement_coordinates: []

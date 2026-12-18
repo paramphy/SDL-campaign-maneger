@@ -1,0 +1,5 @@
+storage_root: \\\\YOUR-SERVER\\YOUR-SHARE\\Campaign_Manager\\campaigns
+database_path: data/campaigns.db
+host: 0.0.0.0
+port: 8001
+session_cookie_secure: false

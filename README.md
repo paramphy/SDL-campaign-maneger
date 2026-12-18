@@ -68,3 +68,11 @@ folders are deliberately not overwritten.
 - **Linear range grid**: each varying parameter is assigned evenly spaced levels. The number of levels per dimension is chosen from the requested experiment count (`ceil(N ** (1 / D))`, with at least two levels where possible); exactly N grid points are then selected evenly across the implicit Cartesian grid. Fixed parameters are unchanged.
 
 The linear grid mode is a deterministic grid design (it does not use the random seed). For high-dimensional designs, the grid may have relatively few levels per parameter because the requested total number of experiments is fixed.
+
+## Run in the Windows background
+
+For a hidden background process and automatic startup at Windows sign-in, follow
+[`WINDOWS_BACKGROUND_TUTORIAL.md`](WINDOWS_BACKGROUND_TUTORIAL.md). Use
+`install_windows.bat` once, then configure Task Scheduler to run
+`start_background.ps1`. The app writes logs to `logs/` and can be stopped with
+`stop_background.ps1`.

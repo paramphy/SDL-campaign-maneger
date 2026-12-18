@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Campaign setup · SDL{% endblock %}
 {% set d = data if data is defined and data else {} %}{% set camp=d.get('campaign',{}) %}{% set mats=d.get('materials',{}) %}{% set comp=d.get('computational',{}) %}{% set synth=d.get('synthesis',{}) %}{% set dep=synth.get('deposition',{}) %}{% set proc=synth.get('post_processing',{}) %}
 {% set selected = selected or mats.get('elements',[]) %}
-{% set stoich = mats.get('stoichiometry',{}) %}
+{% set stoich = mats.get('stoichiometry',{}) %}{% set design = d.get('experiment_design',{}) %}{% set params = design.get('parameters',{}) %}
 {% set density = mats.get('areal_density',{}) or {} %}
 {% set chars_list = d.get('characterization',[]) %}
 {% set legacy_chars = chars_list|map(attribute='technique')|list %}
@@ -35,7 +35,7 @@
 <div class="col-md-8"><label class="form-label">Campaign name *</label><input class="form-control" name="campaign_name" required value="{{ campaign.campaign_name if mode=='edit' else camp.get('name','') }}"></div>
 <div class="col-md-6"><label class="form-label">Researcher / group</label><input class="form-control" name="researcher" value="{{ camp.get('researcher','') }}"></div>
 <div class="col-12"><label class="form-label">Scientific objective</label><textarea class="form-control" name="objective" rows="2">{{ camp.get('objective','') }}</textarea></div>
-<div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="campaign_notes" rows="2">{{ camp.get('notes','') }}</textarea></div></div></div>
+</div></div>
 <div class="card mb-3"><div class="card-header fw-semibold"><span class="form-section-number">2</span>Materials <span class="text-secondary fw-normal">· select elements</span></div><div class="card-body"><section class="periodic-panel" aria-labelledby="periodic-title">
 <div class="periodic-heading">
   <div>
@@ -80,7 +80,7 @@
       <label class="element-cell cat-{{ element_category(s) }}" style="grid-row:{{ p }};grid-column:{{ g }};"
              title="{{ n }} · atomic number {{ atomic_numbers.get(s, '') }}"
              data-search="{{ s|lower }} {{ n|lower }}" data-category="{{ element_category(s) }}">
-        <input type="checkbox" name="elements" value="{{ s }}" aria-label="{{ n }} ({{ s }})" {% if s in selected %}checked{% endif %}>
+        <input type="checkbox" name="elements" value="{{ s }}" aria-label="{{ n }} ({{ s }})" {% if s in selected %}checked{% endif %} {% if s not in available_elements %}disabled{% endif %}>
         <span class="element-number">{{ atomic_numbers.get(s, "") }}</span>
         <span class="element-symbol">{{ s }}</span>
         <span class="element-name">{{ n }}</span>
@@ -90,7 +90,7 @@
       {% for s in lanthanides %}
       <label class="element-cell cat-lanthanide" style="grid-row:9;grid-column:{{ loop.index+2 }};"
              title="{{ lanthanide_names.get(s,s) }}" data-search="{{ s|lower }} {{ lanthanide_names.get(s,s)|lower }}" data-category="lanthanide">
-        <input type="checkbox" name="elements" value="{{ s }}" aria-label="{{ lanthanide_names.get(s,s) }} ({{ s }})" {% if s in selected %}checked{% endif %}>
+        <input type="checkbox" name="elements" value="{{ s }}" aria-label="{{ lanthanide_names.get(s,s) }} ({{ s }})" {% if s in selected %}checked{% endif %} {% if s not in available_elements %}disabled{% endif %}>
         <span class="element-number">{{ loop.index + 57 }}</span><span class="element-symbol">{{ s }}</span>
         <span class="element-name">{{ lanthanide_names.get(s,s) }}</span>
       </label>
@@ -99,7 +99,7 @@
       {% for s in actinides %}
       <label class="element-cell cat-actinide" style="grid-row:11;grid-column:{{ loop.index+2 }};"
              title="{{ actinide_names.get(s,s) }}" data-search="{{ s|lower }} {{ actinide_names.get(s,s)|lower }}" data-category="actinide">
-        <input type="checkbox" name="elements" value="{{ s }}" aria-label="{{ actinide_names.get(s,s) }} ({{ s }})" {% if s in selected %}checked{% endif %}>
+        <input type="checkbox" name="elements" value="{{ s }}" aria-label="{{ actinide_names.get(s,s) }} ({{ s }})" {% if s in selected %}checked{% endif %} {% if s not in available_elements %}disabled{% endif %}>
         <span class="element-number">{{ loop.index + 89 }}</span><span class="element-symbol">{{ s }}</span>
         <span class="element-name">{{ actinide_names.get(s,s) }}</span>
       </label>
@@ -107,6 +107,7 @@
     </div>
   </div>
   <div class="periodic-scroll-note">← Scroll horizontally to view all 18 groups →</div>
+  <div class="periodic-availability-note"><span class="availability-swatch"></span> Grey elements are unavailable laboratory targets and cannot be selected.</div>
 </div>
 
 <div class="selected-elements-area">
@@ -121,10 +122,12 @@
 </section>
 <div class="row g-3 mt-3">
   <div class="col-12"><label class="form-label fw-semibold">Element stoichiometry</label>
-    <div class="form-text mb-2">Enter a coefficient for each selected element (optional). Example: Cu = 2, Zn = 1, S = 3.</div>
-    <div id="stoichiometry-fields" class="row g-2" data-selected='{{ selected|tojson }}' data-stoich='{{ stoich|tojson }}'></div>
+    <div class="form-text mb-2">For every element choose whether its coefficient varies between limits or remains fixed.</div>
+    <div id="stoichiometry-fields" class="row g-2" data-selected='{{ selected|tojson }}' data-params='{{ params|tojson }}'></div>
   </div>
-  <div class="col-md-6">
+  <div class="col-12"><label class="form-label fw-semibold">Experiment design</label><div class="row g-3"><div class="col-md-4"><label class="form-label">Number of experiments</label><input class="form-control" type="number" min="1" max="10000" name="number_of_experiments" value="{{ design.get('number_of_experiments',20) }}" required></div><div class="col-md-4"><label class="form-label">Random seed (optional)</label><input class="form-control" type="number" name="random_seed" value="{{ design.get('random_seed','') }}"></div><div class="col-md-4"><label class="form-label">Experiment preparation method</label><select class="form-select" name="sampling_method"><option value="latin_hypercube" {% if design.get('sampling_method','latin_hypercube') == 'latin_hypercube' %}selected{% endif %}>Latin hypercube sampling</option><option value="linear_grid" {% if design.get('sampling_method') == 'linear_grid' %}selected{% endif %}>Linear range grid</option></select></div></div><div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="calphad" id="calphad" {% if comp.get('calphad',{}).get('enabled',true) %}checked{% endif %}><label class="form-check-label fw-semibold" for="calphad">Run campaign-level CALPHAD calculation once for this definition (phase stability and Gibbs energies)</label></div><div class="form-text">Select which parameters vary. Fixed parameters remain identical in all generated experiments.</div></div>
+<div class="col-12"><div id="process-parameter-fields" class="row g-2" data-params='{{ params|tojson }}'></div></div>
+<div class="col-md-6">
     <label class="form-label">Areal density (optional)</label>
     <div class="input-group">
       <input class="form-control" type="number" min="0" step="any" name="areal_density_value"
@@ -137,30 +140,29 @@
     <div class="form-text">A film-loading descriptor / proxy for thickness; record the unit explicitly.</div>
   </div>
 </div>
-<div class="row g-3 mt-1">
-<div class="col-md-6"><label class="form-label">Material system</label><input class="form-control" name="material_system" value="{{ mats.get('material_system','') }}" placeholder="e.g. Cu-Zn-S"></div>
-<div class="col-md-6"><label class="form-label">Candidate phases</label><input class="form-control" name="candidate_phases" value="{{ mats.get('candidate_phases',[])|join(', ') }}" placeholder="e.g. CuS, ZnS"></div>
-<div class="col-12"><label class="form-label">Candidate compositions (one per line)</label><textarea class="form-control" name="candidate_compositions" rows="2">{{ mats.get('candidate_compositions',[])|join('\n') }}</textarea></div></div></div></div>
+</div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">3. Computational planning</div><div class="card-body">
-{% for key,label in [('materials_project','Materials Project'),('mattersim','MatterSim'),('calphad','Thermo-Calc / CALPHAD')] %}<label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="{{ key }}" {% if comp.get(key,{}).get('enabled',True) %}checked{% endif %}> {{ label }}</label>{% endfor %}
-<label class="form-label d-block mt-3">Notes / references</label><textarea class="form-control" name="computational_notes" rows="2">{{ comp.get('notes','') }}</textarea></div></div>
+<div class="form-check">
+  <input class="form-check-input" type="checkbox" name="phase_generation_enabled" id="phase_generation_enabled"
+    {% if comp.get('phase_generation',{}).get('enabled', comp.get('materials_project',{}).get('enabled',true) or comp.get('mattersim',{}).get('enabled',true)) %}checked{% endif %}>
+  <label class="form-check-label fw-semibold" for="phase_generation_enabled">Generate candidate phases (Materials Project + MatterSim)</label>
+</div>
+<div class="form-text mt-1">Materials Project and MatterSim are treated as one combined phase-generation workflow. The resulting phase list is associated with the campaign definition.</div></div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">4. Deposition</div><div class="card-body row g-3">
 <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="deposition_enabled" {% if dep.get('enabled',True) %}checked{% endif %}> Enable deposition</label></div>
 <div class="col-md-4"><label class="form-label">Method</label><select class="form-select" name="deposition_method" required>{% for item in options.deposition_methods %}<option value="{{ item.value }}" {% if dep.get('method','Sputtering')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
-<div class="col-md-8"><label class="form-label">Source materials</label><input class="form-control" name="source_materials" value="{{ dep.get('source_materials',[])|join(', ') }}" placeholder="e.g. Cu, ZnS"></div>
+
 <div class="col-md-4"><label class="form-label">Substrate material</label><select class="form-select" name="substrate" required>{% for item in options.substrates %}<option value="{{ item.value }}" {% if dep.get('substrate','Fused silica')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-md-4"><label class="form-label">Substrate geometry</label><select class="form-select" name="sample_geometry" required>{% for item in options.geometries %}<option value="{{ item.value }}" {% if dep.get('sample_geometry','Circular')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-md-6"><label class="form-label">Recipe reference</label><input class="form-control" name="deposition_recipe" value="{{ dep.get('recipe_reference','') }}"></div>
-<div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="deposition_notes" rows="2">{{ dep.get('notes','') }}</textarea></div></div></div>
+</div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">5. Post-processing / RTP</div><div class="card-body row g-3">
 <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="processing_enabled" {% if proc.get('enabled',True) %}checked{% endif %}> Enable post-processing</label></div>
-<div class="col-md-4"><label class="form-label">Treatment</label><select class="form-select" name="processing_method" required>{% for item in options.processing_methods %}<option value="{{ item.value }}" {% if proc.get('method','Sulfurization')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
+<div class="col-md-12"><label class="form-label d-block">Treatment methods</label><div class="d-flex flex-wrap gap-3">{% for method in ['Sulfurization','Oxidation','Annealing'] %}<label class="form-check"><input class="form-check-input" type="checkbox" name="processing_methods" value="{{ method }}" {% if method in proc.get('methods',[proc.get('method','Sulfurization')]) %}checked{% endif %}> {{ method }}</label>{% endfor %}</div></div>
 <div class="col-md-4"><label class="form-label">Atmosphere</label><select class="form-select" name="atmosphere" required>{% for item in options.atmospheres %}<option value="{{ item.value }}" {% if proc.get('atmosphere','Sulfur vapour')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
-<div class="col-md-2"><label class="form-label">Temperature °C</label><input class="form-control" type="number" min="0.1" step=".1" name="temperature" value="{{ proc.get('target_temperature_c','') }}"></div>
-<div class="col-md-2"><label class="form-label">Duration min</label><input class="form-control" type="number" min="0.1" step=".1" name="duration" value="{{ proc.get('duration_min','') }}"></div>
-<div class="col-md-3"><label class="form-label">Cooling rate °C/min</label><input class="form-control" type="number" min="0.1" step=".1" name="cooling_rate" value="{{ proc.get('cooling_rate_c_per_min','') }}" placeholder="Optional"></div>
+<div class="col-12"><div class="alert alert-light mb-0">Temperature, duration and cooling rate are configured below as varying ranges or fixed values.</div></div>
 <div class="col-md-6"><label class="form-label">Recipe reference</label><input class="form-control" name="processing_recipe" value="{{ proc.get('recipe_reference','') }}"></div>
-<div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="processing_notes" rows="2">{{ proc.get('notes','') }}</textarea></div></div></div>
+</div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">6. Characterization</div><div class="card-body row g-3">
 <div class="col-12">
   <div class="form-check">
@@ -200,7 +202,7 @@
 {% for key,label in [('xrd','XRD'),('raman','Raman'),('sem_eds','SEM / EDS'),('profilometry','Profilometry / thickness')] %}
 <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="{{ key }}" {% if key in legacy_chars or (not d and key=='xrd') %}checked{% endif %}> {{ label }}</label></div>
 {% endfor %}
-<div class="col-12 mt-2"><label class="form-label">Measurement coordinates (X, Y in mm; one pair per line)</label><textarea class="form-control" name="measurement_coordinates" rows="3" placeholder="0, 0&#10;5, 0&#10;10, 5">{{ d.get('measurement_coordinates',[])|join('\\n') }}</textarea><div class="form-text">Enter two numeric values separated by a comma, for example: 5, 10.</div></div>
-<div class="col-12"><label class="form-label">Characterization notes</label><textarea class="form-control" name="characterization_notes" rows="2">{{ d.get('characterization_notes','') }}</textarea></div></div></div>
+</div>
+</div></div>
 <div class="d-flex justify-content-end gap-2 mb-5"><a class="btn btn-outline-secondary" href="{% if mode=='edit' %}/campaigns/{{ campaign.campaign_id }}{% else %}/{% endif %}">Cancel</a><button class="btn btn-primary">{% if mode=='edit' %}Save new version{% else %}Create campaign{% endif %}</button></div>
 </form>{% endblock %}

@@ -1,5 +1,5 @@
-storage_root: \\SDL-SHARED\SDL\Campaign_Manager\campaigns
-database_path: /mnt/data/campaign_manager_updated/data/campaigns.db
+storage_root: campaigns
+database_path: /mnt/data/cm_work/campaign_manager_release/data/campaigns.db
 host: 0.0.0.0
 port: 8000
-session_cookie_secure: false
+session_cookie_secure: true

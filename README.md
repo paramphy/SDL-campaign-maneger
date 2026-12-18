@@ -1,111 +1,70 @@
-# SDL Campaign Manager Web Application
+# SDL Campaign Manager – experiment design update
 
-Internal browser-based application for creating, viewing, versioning and downloading campaign YAML files.
+## What changed
 
-It does not control instruments, orchestrate experiments, monitor instrument status or upload data to NOMAD.
+- Periodic-table elements can be disabled by configuring `available_elements` in `config/options.yaml`.
+- Manual candidate-composition entry has been removed.
+- Each selected element has a parameter control: vary between lower/upper stoichiometry limits or keep a fixed coefficient.
+- Processing methods are clickable multi-select options: Sulfurization, Oxidation, Annealing.
+- Processing temperature, duration and cooling rate can independently vary or remain fixed.
+- User specifies the exact number of experiments (1–10,000) and chooses either Latin hypercube sampling or a linear-range grid.
+- Linear-range grid mode calculates a balanced number of evenly spaced levels per varying dimension from the requested experiment count, then selects exactly that many evenly distributed grid points without materialising the full Cartesian product.
+- Each experiment gets its own `experiments/EXP_xxxx/experiment_setup.yaml`.
+- Campaign-level CSV and plots are saved in `analysis/` and displayed on the campaign detail page.
+- Materials Project and MatterSim are represented by one campaign-level candidate-phase generation option. The resulting phase list belongs to the campaign definition, not individual experiment files.
+- CALPHAD is requested once from the campaign definition content, not from individual experiment files.
+- Removed unused free-text notes, material-system and candidate-phase inputs, deposition source-material input, and characterization measurement-coordinate input.
 
-## Default prototype login
+## Install / run (Windows)
 
-- Username: `SDL`
-- Password: `SDL`
+1. Back up the existing `config/app_config.yaml`, `data/`, and campaign storage folder.
+2. Replace the application source with the supplied `app/` folder; merge `config/options.yaml` and preserve your `config/app_config.yaml`.
+3. Edit `config/options.yaml` and set `available_elements` to the symbols of targets physically available in the lab, e.g. `['Cu', 'Zn', 'S']` only if those are genuinely available. Empty list means all elements are enabled.
+4. Grey periodic-table elements are unavailable targets. Configure `available_elements` with the exact symbols that are physically available; elements not in this list are grey and cannot be selected. An empty list intentionally keeps all elements enabled.
+5. Install dependencies: `pip install -r requirements.txt`.
+6. Run `run_windows.bat`, then open `http://localhost:8001/`.
 
-The prototype uses one shared login. Everyone signs in as `SDL`, so the application cannot distinguish individual researchers. The owner-only edit rule is implemented in the data model, but with one shared account every campaign is owned by `SDL` and every signed-in user is effectively that same owner. Individual researcher ownership requires individual accounts in a later version.
-
-Change the credentials before wider deployment by setting environment variables:
-
-PowerShell:
-```powershell
-$env:SDL_USERNAME = "SDL"
-$env:SDL_PASSWORD = "choose-a-strong-password"
-$env:SDL_SESSION_SECRET = "a-long-random-secret"
-```
-
-## Configure SMB storage
-
-Edit `config/app_config.yaml`. Use the real UNC path, for example:
-
-```yaml
-storage_root: '\\\\FILESERVER\SDL\Campaign_Manager\campaigns'
-database_path: 'data/campaigns.db'
-host: '0.0.0.0'
-port: 8000
-session_cookie_secure: false
-```
-
-The Windows account running the app must have read/write permissions to the SMB share. Use a UNC path, not a mapped drive letter. If hosted on Linux, mount the SMB share and set `storage_root` to its mount point.
-
-## Run on Windows
-
-Install Python 3.11+ and run `run_windows.bat`, or:
-
-```powershell
-py -3 -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-Find the host IP with `ipconfig`. Other permitted computers on the lab LAN can open `http://SERVER-IP:8000`. Allow inbound TCP 8000 in Windows Firewall for the laboratory private network only.
-
-Health check: `http://SERVER-IP:8000/health`
-
-## Storage layout
+## Generated campaign structure
 
 ```text
-Campaign_Manager/
-└── campaigns/
-    └── CAM_2027_001_CuS_ZnS/
-        ├── experiment_setup.yaml       # latest saved YAML
-        └── versions/
-            ├── v001/experiment_setup.yaml
-            └── v002/experiment_setup.yaml
+CAMPAIGN_ID/
+  campaign_master.yaml
+  experiment_setup.yaml              # compatibility copy of latest master
+  versions/v001/experiment_setup.yaml
+  experiments/
+    generation_manifest.yaml
+    EXP_0001/experiment_setup.yaml
+    EXP_0002/experiment_setup.yaml
+  analysis/
+    parameter_variations.csv
+    plots/*.png
+  calphad/
+    request.yaml
+    status.json
+    result.json                      # written by configured CALPHAD adapter
 ```
 
-Every save creates a new immutable version. The root YAML is atomically updated to the latest version. SQLite is stored locally on the web-server machine and indexes campaigns and versions.
+The generated coefficients are preserved as relative stoichiometric ratios and are
+not automatically normalized. This avoids silently changing user-defined ratios.
 
-## Prototype limitations and safety
+## CALPHAD limitation
 
-- One shared account only; not suitable for enforcing separate researcher ownership.
-- No registration or password reset.
-- Intended for a trusted laboratory LAN, not direct public-internet exposure.
-- Use HTTPS and stronger credentials before wider deployment.
-- The configured SMB path must be reachable and writable by the application process.
-- RTP bounds (0–1500 °C and 0–600 min) are provisional UI limits, not verified equipment safety limits.
-- YAML schema v1 is a starting point and should be agreed with the orchestration software before use in production.
+The Campaign Manager writes one idempotent campaign-level CALPHAD request when a
+campaign definition is saved with CALPHAD enabled. To perform actual phase/Gibbs
+energy calculations, configure `CALPHAD_COMMAND` to a solver adapter. See
+`CALPHAD_ADAPTER.md`. The current package does not contain a thermodynamic database,
+solver license, or a solver-specific adapter, so it does not claim to calculate
+Gibbs energies by itself.
 
-## YAML storage location
+## Important operational note
 
-By default, YAML files are saved locally under the application directory:
+Do not generate a second experiment set in the same campaign folder without
+archiving/removing the previous `experiments/EXP_xxxx` folders. Existing experiment
+folders are deliberately not overwritten.
 
-```text
-Campaign_Manager/
-  campaigns/
-    CAMPAIGN_ID/
-      experiment_setup.yaml
-      versions/
-        v001/experiment_setup.yaml
-```
+## Experiment preparation methods
 
-This makes local testing predictable. For the shared lab deployment, edit
-`config/app_config.yaml` and set `storage_root` to the actual SMB share UNC path,
-for example `\\FILESERVER\SDL\Campaign_Manager\campaigns`. Use exactly two
-leading backslashes and single backslashes between folder names. The Windows
-account running Uvicorn must have read/write permissions on that share. SQLite
-remains local in `data/campaigns.db`.
+- **Latin hypercube sampling**: space-filling stratified sampling across the selected varying parameters.
+- **Linear range grid**: each varying parameter is assigned evenly spaced levels. The number of levels per dimension is chosen from the requested experiment count (`ceil(N ** (1 / D))`, with at least two levels where possible); exactly N grid points are then selected evenly across the implicit Cartesian grid. Fixed parameters are unchanged.
 
-The application verifies that both the versioned YAML and the latest YAML can
-be read back before reporting that a save succeeded. If storage is unavailable,
-the form displays the error instead of silently reporting success.
-
-
-## Controlled campaign inputs
-
-Approved substrate materials, geometries, deposition methods, post-processing
-methods and RTP atmospheres are defined in `config/options.yaml`. The browser
-uses these values for dropdowns and the backend validates submitted values
-against the same file. Edit this configuration only when an option has been
-approved for the laboratory workflow.
-
-Recipe references remain optional. Numeric RTP values, when supplied, must be
-finite and greater than zero; no unverified equipment maximum is assumed.
-Measurement coordinates use X,Y pairs in millimetres, one pair per line.
+The linear grid mode is a deterministic grid design (it does not use the random seed). For high-dimensional designs, the grid may have relatively few levels per parameter because the requested total number of experiments is fixed.

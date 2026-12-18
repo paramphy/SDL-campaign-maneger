@@ -7,111 +7,62 @@ document.addEventListener("DOMContentLoaded", () => {
   const cells = [...document.querySelectorAll(".element-cell[data-search]")];
   const filters = [...document.querySelectorAll(".category-filter")];
   const stoichContainer = document.getElementById("stoichiometry-fields");
+  const processContainer = document.getElementById("process-parameter-fields");
   let activeCategory = "all";
-  let stoichValues = {};
-  if (stoichContainer) {
-    try { stoichValues = JSON.parse(stoichContainer.dataset.stoich || "{}"); } catch (_) {}
-  }
+  const parseData = (el, attr) => { try { return JSON.parse(el?.dataset?.[attr] || "{}"); } catch (_) { return {}; } };
+  const savedParams = parseData(stoichContainer, "params");
 
-  function renderStoichiometry(selected) {
+  function parameterCard(key, label, saved = {}) {
+    const col = document.createElement("div"); col.className = "col-12 col-xl-6";
+    const card = document.createElement("div"); card.className = "border rounded p-3 h-100";
+    const title = document.createElement("div"); title.className = "fw-semibold mb-2"; title.textContent = label;
+    const mode = document.createElement("select"); mode.className = "form-select form-select-sm mb-2";
+    mode.name = `vary_${key}`;
+    mode.innerHTML = '<option value="vary">Vary between lower and upper limits</option><option value="fixed">Keep constant</option>';
+    mode.value = saved.vary === false ? "fixed" : "vary";
+    const fields = document.createElement("div"); fields.className = "row g-2";
+    const low = document.createElement("input"); low.className = "form-control form-control-sm"; low.type = "number"; low.step = "any"; low.min = "0.000000001"; low.name = `${key}_lower`; low.placeholder = "Lower limit"; low.value = saved.lower ?? "";
+    const high = document.createElement("input"); high.className = "form-control form-control-sm"; high.type = "number"; high.step = "any"; high.min = "0.000000001"; high.name = `${key}_upper`; high.placeholder = "Upper limit"; high.value = saved.upper ?? "";
+    const fixed = document.createElement("input"); fixed.className = "form-control form-control-sm"; fixed.type = "number"; fixed.step = "any"; fixed.min = "0.000000001"; fixed.name = `${key}_value`; fixed.placeholder = "Fixed value"; fixed.value = saved.value ?? "";
+    const a = document.createElement("div"); a.className = "col-6"; a.append(low);
+    const b = document.createElement("div"); b.className = "col-6"; b.append(high);
+    const c = document.createElement("div"); c.className = "col-12"; c.append(fixed);
+    function update() { fields.replaceChildren(); if (mode.value === "vary") fields.append(a,b); else fields.append(c); }
+    mode.addEventListener("change", update); update();
+    card.append(title, mode, fields); col.append(card); return col;
+  }
+  function renderStoichiometry() {
     if (!stoichContainer) return;
-    const previous = {};
-    stoichContainer.querySelectorAll("input[name^='stoichiometry_']").forEach((input) => {
-      previous[input.name.replace("stoichiometry_", "")] = input.value;
-    });
+    const selected = elements.filter(x => x.checked);
     stoichContainer.replaceChildren();
-    selected.forEach((input) => {
-      const symbol = input.value;
-      const col = document.createElement("div");
-      col.className = "col-6 col-md-3 col-lg-2";
-      const label = document.createElement("label");
-      label.className = "form-label small";
-      label.textContent = `${symbol} coefficient`;
-      label.htmlFor = `stoich-${symbol}`;
-      const field = document.createElement("input");
-      field.className = "form-control form-control-sm";
-      field.type = "number";
-      field.min = "0";
-      field.step = "any";
-      field.name = `stoichiometry_${symbol}`;
-      field.id = `stoich-${symbol}`;
-      field.placeholder = "Optional";
-      field.value = previous[symbol] ?? stoichValues[symbol] ?? "";
-      col.append(label, field);
-      stoichContainer.append(col);
-    });
-    if (!selected.length) {
-      const note = document.createElement("div");
-      note.className = "form-text";
-      note.textContent = "Select elements above to enter stoichiometric coefficients.";
-      stoichContainer.append(note);
-    }
+    selected.forEach(input => stoichContainer.append(parameterCard(`stoichiometry_${input.value}`, `${input.value} stoichiometric coefficient`, savedParams[`stoichiometry_${input.value}`] || {})));
+    if (!selected.length) { const n=document.createElement("div"); n.className="text-secondary small"; n.textContent="Select available target elements above."; stoichContainer.append(n); }
   }
-
+  function renderProcessParameters() {
+    if (!processContainer) return;
+    const saved = parseData(processContainer,"params"); processContainer.replaceChildren();
+    const processing = document.querySelector('input[name="processing_enabled"]');
+    if (processing && !processing.checked) return;
+    [["temperature_c","Processing temperature (°C)"],["duration_min","Processing duration (min)"],["cooling_rate_c_per_min","Cooling rate (°C/min)"]].forEach(([k,l]) => processContainer.append(parameterCard(k,l,saved[k] || {})));
+  }
   function renderSelected() {
-    const selected = elements.filter((input) => input.checked);
+    const selected = elements.filter(x => x.checked);
     if (count) count.textContent = String(selected.length);
-    renderStoichiometry(selected);
-    if (!chips) return;
-    chips.replaceChildren();
-    if (!selected.length) {
-      const empty = document.createElement("span");
-      empty.className = "selection-empty";
-      empty.textContent = "No elements selected yet";
-      chips.append(empty);
-      return;
+    renderStoichiometry();
+    if (chips) {
+      chips.replaceChildren();
+      if (!selected.length) { const e=document.createElement("span"); e.className="selection-empty"; e.textContent="No elements selected yet"; chips.append(e); }
+      selected.forEach(input => { const cell=input.closest(".element-cell"); const chip=document.createElement("span"); chip.className="selected-chip"; const label=document.createElement("span"); label.textContent=input.value; const remove=document.createElement("button"); remove.type="button"; remove.textContent="×"; remove.addEventListener("click",()=>{input.checked=false;renderSelected();}); chip.append(label,remove); chips.append(chip); });
     }
-    selected.forEach((input) => {
-      const cell = input.closest(".element-cell");
-      const symbol = input.value;
-      const name = cell?.dataset.search?.split(" ").slice(1).join(" ") || symbol;
-      const chip = document.createElement("span");
-      chip.className = "selected-chip";
-      const label = document.createElement("span");
-      label.textContent = `${symbol} · ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.setAttribute("aria-label", `Remove ${symbol}`);
-      remove.textContent = "×";
-      remove.addEventListener("click", () => {
-        input.checked = false;
-        renderSelected();
-        applyFilters();
-      });
-      chip.append(label, remove);
-      chips.append(chip);
-    });
   }
-
   function applyFilters() {
-    const query = search?.value.trim().toLowerCase() || "";
-    cells.forEach((cell) => {
-      const textMatch = !query || cell.dataset.search.includes(query);
-      const categoryMatch = activeCategory === "all" || cell.dataset.category === activeCategory;
-      cell.classList.toggle("is-dimmed", !(textMatch && categoryMatch));
-      cell.classList.toggle("is-match", Boolean(query) && textMatch && categoryMatch);
-    });
+    const q=search?.value.trim().toLowerCase()||"";
+    cells.forEach(cell=>{const match=(!q||cell.dataset.search.includes(q))&&(activeCategory==="all"||cell.dataset.category===activeCategory);cell.classList.toggle("is-dimmed",!match);});
   }
-
-  elements.forEach((input) => input.addEventListener("change", renderSelected));
-  if (clear) clear.addEventListener("click", () => {
-    elements.forEach((input) => { input.checked = false; });
-    renderSelected();
-  });
-  if (search) search.addEventListener("input", applyFilters);
-  filters.forEach((button) => button.addEventListener("click", () => {
-    activeCategory = button.dataset.filter || "all";
-    filters.forEach((item) => item.classList.toggle("active", item === button));
-    applyFilters();
-  }));
-
-  document.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && search) {
-      event.preventDefault();
-      search.focus();
-    }
-  });
-
-  renderSelected();
-  applyFilters();
+  elements.forEach(x=>x.addEventListener("change",renderSelected));
+  clear?.addEventListener("click",()=>{elements.forEach(x=>{if(!x.disabled)x.checked=false;});renderSelected();});
+  search?.addEventListener("input",applyFilters);
+  filters.forEach(b=>b.addEventListener("click",()=>{activeCategory=b.dataset.filter||"all";filters.forEach(x=>x.classList.toggle("active",x===b));applyFilters();}));
+  document.querySelector('input[name="processing_enabled"]')?.addEventListener("change",renderProcessParameters);
+  renderSelected(); renderProcessParameters(); applyFilters();
 });

@@ -39,3 +39,7 @@ atmospheres:
   label: Vacuum
 - value: H2S
   label: H2S
+# Restrict this list to elements for which physical sputtering/evaporation
+# targets are actually available in the laboratory. Empty means all elements
+# remain enabled until the lab-specific list is configured.
+available_elements: [Cu, Zn, Sn, W, Sb, Bi]

@@ -1,5 +1,5 @@
-storage_root: campaigns
-database_path: /mnt/data/cm_work/campaign_manager_release/data/campaigns.db
+storage_root: \\argos.storage.uu.se\MyGroups$\Bronze\SOL_SDL\SDL Plans
+database_path: \\argos.storage.uu.se\MyGroups$\Bronze\SOL_SDL\SDL Plans\data\campaigns.db
 host: 0.0.0.0
-port: 8000
-session_cookie_secure: true
+port: 8001
+session_cookie_secure: false

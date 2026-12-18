@@ -1,3 +1,6 @@
 archieve/*
 data/*
 campaigns/*
+app/__pycache__/*
+logs/*
+*.log

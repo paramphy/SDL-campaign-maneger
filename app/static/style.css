@@ -66,6 +66,15 @@ h1,h2,h3,h4,.navbar-brand{font-family:Manrope,'DM Sans',sans-serif}
 .element-cell:has(input:checked){outline:2px solid #1e5ebd;outline-offset:1px;box-shadow:0 0 0 3px rgba(37,99,235,.12),0 5px 12px rgba(37,99,235,.13);border-color:#2865b9;z-index:1}
 .element-cell:has(input:checked)::after{content:"✓";position:absolute;right:4px;top:3px;font-size:.62rem;font-weight:900;color:currentColor}
 .element-cell:focus-within{outline:2px solid #1e5ebd;outline-offset:2px}
+/* Unavailable laboratory targets are visibly disabled and cannot be clicked. */
+.element-cell:has(input:disabled){
+  background:#e5e7eb!important;color:#9ca3af!important;border:1px solid #d1d5db!important;
+  box-shadow:none!important;filter:grayscale(1);opacity:.72;cursor:not-allowed;pointer-events:none;
+}
+.element-cell:has(input:disabled):hover{transform:none;box-shadow:none;border-color:#d1d5db}
+.element-cell:has(input:disabled) .element-symbol,.element-cell:has(input:disabled) .element-name{color:#9ca3af}
+.periodic-availability-note{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:.7rem;color:#778397}
+.availability-swatch{display:inline-block;width:13px;height:13px;border:1px solid #cbd0d8;border-radius:3px;background:#e5e7eb}
 .element-cell.is-dimmed{opacity:.17;filter:grayscale(.8)}
 .element-cell.is-match{box-shadow:0 0 0 2px rgba(37,99,235,.17)}
 .cat-alkali{background:#fff0f0;color:#a33d50}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Login · SDL Campaign Manager{% endblock %}{% block content %}
+<div class="login-wrap card border-0 shadow-sm"><div class="card-body p-4"><h1 class="h4">SDL Campaign Manager</h1><p class="text-secondary">Sign in to manage campaign YAML configurations.</p>
+<form method="post" action="/login"><div class="mb-3"><label class="form-label">Username</label><input class="form-control" name="username" required autofocus></div>
+<div class="mb-3"><label class="form-label">Password</label><input class="form-control" name="password" type="password" required></div><button class="btn btn-primary w-100">Log in</button></form></div></div>{% endblock %}

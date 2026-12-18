@@ -1,0 +1,45 @@
+substrates:
+- value: Fused silica
+  label: Fused silica
+- value: Glass
+  label: Glass
+- value: Silicon
+  label: Silicon
+- value: Other approved material
+  label: Other approved material
+geometries:
+- value: Circular
+  label: Circular
+- value: Rectangular
+  label: Rectangular
+deposition_methods:
+- value: Sputtering
+  label: Sputtering
+- value: Co-sputtering
+  label: Co-sputtering
+- value: Thermal evaporation
+  label: Thermal evaporation
+processing_methods:
+- value: Sulfurization
+  label: Sulfurization
+- value: Oxidation
+  label: Oxidation
+- value: Annealing
+  label: Annealing
+atmospheres:
+- value: Sulfur vapour
+  label: Sulfur vapour
+- value: Argon
+  label: Argon
+- value: Nitrogen
+  label: Nitrogen
+- value: Oxygen
+  label: Oxygen
+- value: Vacuum
+  label: Vacuum
+- value: H2S
+  label: H2S
+# Restrict this list to elements for which physical sputtering/evaporation
+# targets are actually available in the laboratory. Empty means all elements
+# remain enabled until the lab-specific list is configured.
+available_elements: []

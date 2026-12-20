@@ -1,4 +1,10 @@
 archieve/*
 data/*
 campaigns/*
+<<<<<<< HEAD
 campaign_manager_calphad_section_update.zip
+=======
+app/__pycache__/*
+logs/*
+*.log
+>>>>>>> b5f50c5e90a456c99e4098e8bc9b728dd9b7980c

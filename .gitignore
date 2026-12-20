@@ -8,3 +8,8 @@ app/__pycache__/*
 logs/*
 *.log
 >>>>>>> b5f50c5e90a456c99e4098e8bc9b728dd9b7980c
+logs/stderr.log
+logs/stdout.log
+logs/campaign_manager.pid
+app/__pycache__/experiment_generation.cpython-314.pyc
+app/__pycache__/main.cpython-314.pyc

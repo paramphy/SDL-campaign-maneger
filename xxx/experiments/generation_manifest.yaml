@@ -1,0 +1,9 @@
+campaign_id: xxx
+number_of_experiments: 1
+requested_number_of_experiments: 20
+generation_note: No varying parameters were defined; generated one unique experiment.
+sampling_method: latin_hypercube
+seed: null
+generated_at: '2026-12-20T15:53:28+00:00'
+experiment_ids:
+- EXP_0001

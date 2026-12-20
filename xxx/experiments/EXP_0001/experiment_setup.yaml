@@ -1,0 +1,26 @@
+schema_version: '2.0'
+campaign_id: xxx
+experiment_id: EXP_0001
+generated_at: '2026-12-20T15:53:28+00:00'
+materials:
+  elements:
+  - Rh
+  - Os
+  stoichiometry: {}
+  areal_density: null
+synthesis:
+  deposition:
+    enabled: false
+  post_processing:
+    enabled: false
+    methods: []
+    method: null
+    atmosphere: null
+    temperature_c: null
+    duration_min: null
+    cooling_rate_c_per_min: null
+    recipe_reference: null
+characterization:
+- technique: thorlabs_camera
+  enabled: true
+campaign_definition: ../campaign_master.yaml

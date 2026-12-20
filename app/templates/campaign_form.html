@@ -120,12 +120,14 @@
   </div>
 </div>
 </section>
-<div class="row g-3 mt-3">
-  <div class="col-12"><label class="form-label fw-semibold">Element stoichiometry</label>
-    <div class="form-text mb-2">For every element choose whether its coefficient varies between limits or remains fixed.</div>
+<div class="row g-3 mt-3" id="sputtering-parameter-section" {% if not dep.get('enabled', True) %}hidden{% endif %}>
+  <div class="col-12"><label class="form-label fw-semibold">Sputtering composition parameters</label>
+    <div class="form-text mb-2">For each selected element, choose whether its stoichiometric coefficient varies between limits or remains fixed. These controls are available only when sputtering is enabled.</div>
     <div id="stoichiometry-fields" class="row g-2" data-selected='{{ selected|tojson }}' data-params='{{ params|tojson }}'></div>
   </div>
-  <div class="col-12"><label class="form-label fw-semibold">Experiment design</label><div class="row g-3"><div class="col-md-4"><label class="form-label">Number of experiments</label><input class="form-control" type="number" min="1" max="10000" name="number_of_experiments" value="{{ design.get('number_of_experiments',20) }}" required></div><div class="col-md-4"><label class="form-label">Random seed (optional)</label><input class="form-control" type="number" name="random_seed" value="{{ design.get('random_seed','') }}"></div><div class="col-md-4"><label class="form-label">Experiment preparation method</label><select class="form-select" name="sampling_method"><option value="latin_hypercube" {% if design.get('sampling_method','latin_hypercube') == 'latin_hypercube' %}selected{% endif %}>Latin hypercube sampling</option><option value="linear_grid" {% if design.get('sampling_method') == 'linear_grid' %}selected{% endif %}>Linear range grid</option></select></div></div><div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="calphad" id="calphad" {% if comp.get('calphad',{}).get('enabled',true) %}checked{% endif %}><label class="form-check-label fw-semibold" for="calphad">Run campaign-level CALPHAD calculation once for this definition (phase stability and Gibbs energies)</label></div><div class="form-text">Select which parameters vary. Fixed parameters remain identical in all generated experiments.</div></div>
+</div>
+<div class="row g-3 mt-3">
+  <div class="col-12"><label class="form-label fw-semibold">Experiment design</label><div class="row g-3"><div class="col-md-4"><label class="form-label">Number of experiments</label><input class="form-control" type="number" min="1" max="10000" name="number_of_experiments" value="{{ design.get('number_of_experiments',20) }}" required></div><div class="col-md-4"><label class="form-label">Random seed (optional)</label><input class="form-control" type="number" name="random_seed" value="{{ design.get('random_seed','') }}"></div><div class="col-md-4"><label class="form-label">Experiment preparation method</label><select class="form-select" name="sampling_method"><option value="latin_hypercube" {% if design.get('sampling_method','latin_hypercube') == 'latin_hypercube' %}selected{% endif %}>Latin hypercube sampling</option><option value="linear_grid" {% if design.get('sampling_method') == 'linear_grid' %}selected{% endif %}>Linear range grid</option></select></div></div><div class="form-text">Select which parameters vary. Fixed parameters remain identical in all generated experiments. If no parameter has a varying range, the generator creates exactly one experiment, regardless of the requested count.</div></div>
 <div class="col-12"><div id="process-parameter-fields" class="row g-2" data-params='{{ params|tojson }}'></div></div>
 <div class="col-md-6">
     <label class="form-label">Areal density (optional)</label>
@@ -149,21 +151,32 @@
 </div>
 <div class="form-text mt-1">Materials Project and MatterSim are treated as one combined phase-generation workflow. The resulting phase list is associated with the campaign definition.</div></div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">4. Deposition</div><div class="card-body row g-3">
-<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="deposition_enabled" {% if dep.get('enabled',True) %}checked{% endif %}> Enable deposition</label></div>
+<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="deposition_enabled" id="deposition_enabled" {% if dep.get('enabled',True) %}checked{% endif %}> Enable sputtering / deposition</label></div>
+<div id="deposition-settings" class="row g-3" {% if not dep.get('enabled',True) %}hidden{% endif %}>
 <div class="col-md-4"><label class="form-label">Method</label><select class="form-select" name="deposition_method" required>{% for item in options.deposition_methods %}<option value="{{ item.value }}" {% if dep.get('method','Sputtering')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 
 <div class="col-md-4"><label class="form-label">Substrate material</label><select class="form-select" name="substrate" required>{% for item in options.substrates %}<option value="{{ item.value }}" {% if dep.get('substrate','Fused silica')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-md-4"><label class="form-label">Substrate geometry</label><select class="form-select" name="sample_geometry" required>{% for item in options.geometries %}<option value="{{ item.value }}" {% if dep.get('sample_geometry','Circular')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-md-6"><label class="form-label">Recipe reference</label><input class="form-control" name="deposition_recipe" value="{{ dep.get('recipe_reference','') }}"></div>
+</div>
 </div></div>
-<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">5. Post-processing / RTP</div><div class="card-body row g-3">
-<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="processing_enabled" {% if proc.get('enabled',True) %}checked{% endif %}> Enable post-processing</label></div>
+<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">5. CALPHAD calculation</div><div class="card-body">
+<div class="form-check">
+  <input class="form-check-input" type="checkbox" name="calphad" id="calphad" {% if comp.get('calphad',{}).get('enabled',true) %}checked{% endif %}>
+  <label class="form-check-label fw-semibold" for="calphad">Run campaign-level CALPHAD calculation once for this definition (phase stability and Gibbs energies)</label>
+</div>
+<div class="form-text mt-1">This calculation is defined at campaign level and triggered once for the campaign definition, not separately for each generated experiment. Configure deposition and composition settings above before enabling it.</div>
+</div></div>
+<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">6. Sulfurization / post-processing</div><div class="card-body row g-3">
+<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="processing_enabled" id="processing_enabled" {% if proc.get('enabled',True) %}checked{% endif %}> Enable sulfurization / post-processing</label></div>
+<div id="processing-settings" class="row g-3" {% if not proc.get('enabled',True) %}hidden{% endif %}>
 <div class="col-md-12"><label class="form-label d-block">Treatment methods</label><div class="d-flex flex-wrap gap-3">{% for method in ['Sulfurization','Oxidation','Annealing'] %}<label class="form-check"><input class="form-check-input" type="checkbox" name="processing_methods" value="{{ method }}" {% if method in proc.get('methods',[proc.get('method','Sulfurization')]) %}checked{% endif %}> {{ method }}</label>{% endfor %}</div></div>
 <div class="col-md-4"><label class="form-label">Atmosphere</label><select class="form-select" name="atmosphere" required>{% for item in options.atmospheres %}<option value="{{ item.value }}" {% if proc.get('atmosphere','Sulfur vapour')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-12"><div class="alert alert-light mb-0">Temperature, duration and cooling rate are configured below as varying ranges or fixed values.</div></div>
 <div class="col-md-6"><label class="form-label">Recipe reference</label><input class="form-control" name="processing_recipe" value="{{ proc.get('recipe_reference','') }}"></div>
+</div>
 </div></div>
-<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">6. Characterization</div><div class="card-body row g-3">
+<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">7. Characterization</div><div class="card-body row g-3">
 <div class="col-12">
   <div class="form-check">
     <input class="form-check-input" type="checkbox" name="hyperspectral_enabled" id="hyperspectral_enabled"
@@ -199,7 +212,7 @@
   </div>
 </div>
 <div class="col-12"><hr class="my-1"></div>
-{% for key,label in [('xrd','XRD'),('raman','Raman'),('sem_eds','SEM / EDS'),('profilometry','Profilometry / thickness')] %}
+{% for key,label in [('xrd','XRD'),('raman','Raman'),('sem_eds','SEM / EDS'),('profilometry','Profilometry / thickness'),('thorlabs_camera','Thorlabs camera')] %}
 <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="{{ key }}" {% if key in legacy_chars or (not d and key=='xrd') %}checked{% endif %}> {{ label }}</label></div>
 {% endfor %}
 </div>

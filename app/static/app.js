@@ -33,6 +33,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function renderStoichiometry() {
     if (!stoichContainer) return;
+    const sputtering = document.querySelector('input[name="deposition_enabled"]');
+    const section = document.getElementById("sputtering-parameter-section");
+    const settings = document.getElementById("deposition-settings");
+    const disabled = !!(sputtering && !sputtering.checked);
+    if (section) section.hidden = disabled;
+    if (settings) {
+      settings.hidden = disabled;
+      settings.querySelectorAll("input, select, textarea").forEach(el => { el.disabled = disabled; });
+    }
+    if (disabled) { stoichContainer.replaceChildren(); return; }
     const selected = elements.filter(x => x.checked);
     stoichContainer.replaceChildren();
     selected.forEach(input => stoichContainer.append(parameterCard(`stoichiometry_${input.value}`, `${input.value} stoichiometric coefficient`, savedParams[`stoichiometry_${input.value}`] || {})));
@@ -42,7 +52,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!processContainer) return;
     const saved = parseData(processContainer,"params"); processContainer.replaceChildren();
     const processing = document.querySelector('input[name="processing_enabled"]');
-    if (processing && !processing.checked) return;
+    const section = document.getElementById("processing-settings");
+    const disabled = !!(processing && !processing.checked);
+    if (section) {
+      section.hidden = disabled;
+      section.querySelectorAll("input, select, textarea").forEach(el => { el.disabled = disabled; });
+    }
+    if (disabled) { processContainer.replaceChildren(); return; }
     [["temperature_c","Processing temperature (°C)"],["duration_min","Processing duration (min)"],["cooling_rate_c_per_min","Cooling rate (°C/min)"]].forEach(([k,l]) => processContainer.append(parameterCard(k,l,saved[k] || {})));
   }
   function renderSelected() {
@@ -64,5 +80,6 @@ document.addEventListener("DOMContentLoaded", () => {
   search?.addEventListener("input",applyFilters);
   filters.forEach(b=>b.addEventListener("click",()=>{activeCategory=b.dataset.filter||"all";filters.forEach(x=>x.classList.toggle("active",x===b));applyFilters();}));
   document.querySelector('input[name="processing_enabled"]')?.addEventListener("change",renderProcessParameters);
+  document.querySelector('input[name="deposition_enabled"]')?.addEventListener("change",renderSelected);
   renderSelected(); renderProcessParameters(); applyFilters();
 });

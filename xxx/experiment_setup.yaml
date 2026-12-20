@@ -1,0 +1,31 @@
+schema_version: '2.0'
+campaign:
+  id: xxx
+  name: xxx
+  researcher: xxx
+  objective: xxxx
+materials:
+  elements:
+  - Rh
+  - Os
+experiment_design:
+  sampling_method: latin_hypercube
+  number_of_experiments: 20
+  parameters: {}
+computational:
+  phase_generation:
+    enabled: false
+    workflow:
+    - Materials Project
+    - MatterSim
+  calphad:
+    enabled: false
+synthesis:
+  deposition:
+    enabled: false
+  post_processing:
+    enabled: false
+    methods: []
+characterization:
+- technique: thorlabs_camera
+  enabled: true

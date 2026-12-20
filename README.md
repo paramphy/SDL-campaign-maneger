@@ -76,3 +76,9 @@ For a hidden background process and automatic startup at Windows sign-in, follow
 `install_windows.bat` once, then configure Task Scheduler to run
 `start_background.ps1`. The app writes logs to `logs/` and can be stopped with
 `stop_background.ps1`.
+
+## Preparation-stage controls and single-experiment behaviour
+
+The campaign form now has independent enable controls for the sputtering/deposition stage and the sulfurization/post-processing stage. Sputtering composition limits are shown only when deposition is enabled. Processing temperature, duration, and cooling-rate controls are shown only when post-processing is enabled. Disabled-stage parameters are omitted from newly saved campaign definitions and ignored by experiment generation if they remain in an older definition.
+
+The requested experiment count is used whenever at least one parameter has a genuine varying lower/upper range. If every parameter is fixed, or no preparation-stage parameters are active, the generator creates exactly one experiment folder and one `experiment_setup.yaml`, even if a larger requested count is stored in the campaign master file. The generation manifest records both the requested and actual experiment counts.

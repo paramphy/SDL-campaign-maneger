@@ -17,7 +17,7 @@ CFG_PATH = BASE / "config" / "app_config.yaml"
 DEFAULT_CFG = {
     "storage_root": r"\\SDL-SHARED\SDL\Campaign_Manager\campaigns",
     "database_path": str(BASE / "data" / "campaigns.db"),
-    "host": "0.0.0.0", "port": 8000, "session_cookie_secure": False
+    "host": "0.0.0.0", "port": 8001, "session_cookie_secure": False
 }
 if not CFG_PATH.exists():
     CFG_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -146,18 +146,21 @@ def form_to_config(f):
         else:
             val=number(f"{key}_value",f"{label} fixed value",True)
             params[key]={"vary":False,"value":val}
-    for el in elements: add_parameter(f"stoichiometry_{el}",f"{el} stoichiometry")
-    if checked("processing_enabled"):
+    deposition_enabled=checked("deposition_enabled")
+    processing_enabled=checked("processing_enabled")
+    if deposition_enabled:
+        for el in elements: add_parameter(f"stoichiometry_{el}",f"{el} stoichiometry")
+    if processing_enabled:
         add_parameter("temperature_c","Processing temperature")
         add_parameter("duration_min","Processing duration")
-        if checked("cooling_rate_enabled"): add_parameter("cooling_rate_c_per_min","Cooling rate")
+        add_parameter("cooling_rate_c_per_min","Cooling rate")
     n_raw=f.get("number_of_experiments","20").strip()
     try: n=int(n_raw)
     except ValueError: raise ValueError("Number of experiments must be an integer.")
     if not 1<=n<=10000: raise ValueError("Number of experiments must be between 1 and 10,000.")
     seed_raw=f.get("random_seed","").strip(); seed=int(seed_raw) if seed_raw else None
     methods=[m for m in ["Sulfurization","Oxidation","Annealing"] if m.lower() in [x.lower() for x in f.getlist("processing_methods")]]
-    if checked("processing_enabled") and not methods: raise ValueError("Select at least one post-processing method.")
+    if processing_enabled and not methods: raise ValueError("Select at least one post-processing method.")
     atmos=approved("atmosphere","atmospheres","Sulfur vapour")
     dep_method=approved("deposition_method","deposition_methods","Sputtering")
     substrate=approved("substrate","substrates","Fused silica")
@@ -165,7 +168,7 @@ def form_to_config(f):
     chars=[]
     if checked("hyperspectral_enabled"): chars.append({"technique":"hyperspectral","enabled":True,"mode":f.get("hyperspectral_mode","reflection_only")})
     if checked("sheet_resistance_enabled"): chars.append({"technique":"sheet_resistance","enabled":True,"condition":f.get("sheet_resistance_condition","both")})
-    for k in ["xrd","raman","sem_eds","profilometry"]:
+    for k in ["xrd", "raman", "sem_eds", "profilometry", "thorlabs_camera"]:
         if checked(k): chars.append({"technique":k,"enabled":True})
     density=number("areal_density_value","Areal density")
     density_unit=f.get("areal_density_unit","atoms/cm2")
@@ -179,8 +182,8 @@ def form_to_config(f):
       "materials":{"elements":elements,"areal_density":{"value":density,"unit":density_unit} if density else None},
       "experiment_design":{"sampling_method":sampling_method,"number_of_experiments":n,"random_seed":seed,"parameters":params},
       "computational":{"phase_generation":{"enabled":checked("phase_generation_enabled"),"workflow":["Materials Project","MatterSim"]},"calphad":{"enabled":checked("calphad")}},
-      "synthesis":{"deposition":{"enabled":checked("deposition_enabled"),"method":dep_method,"substrate":substrate,"sample_geometry":geometry,"recipe_reference":txt("deposition_recipe")},
-        "post_processing":{"enabled":checked("processing_enabled"),"methods":methods,"atmosphere":atmos,"recipe_reference":txt("processing_recipe")}},
+      "synthesis":{"deposition":{"enabled":deposition_enabled,"method":dep_method if deposition_enabled else None,"substrate":substrate if deposition_enabled else None,"sample_geometry":geometry if deposition_enabled else None,"recipe_reference":txt("deposition_recipe") if deposition_enabled else None},
+        "post_processing":{"enabled":processing_enabled,"methods":methods if processing_enabled else [],"atmosphere":atmos if processing_enabled else None,"recipe_reference":txt("processing_recipe") if processing_enabled else None}},
       "characterization":chars}
     def prune(x):
         if isinstance(x,dict): return {k:y for k,v in x.items() if (y:=prune(v)) is not None}

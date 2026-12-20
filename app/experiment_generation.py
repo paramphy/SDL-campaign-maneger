@@ -55,7 +55,16 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         raise ValueError("Number of experiments must be between 1 and 10,000.")
     mats = master.get("materials", {})
     elements = mats.get("elements", [])
-    ranges = master.get("experiment_design", {}).get("parameters", {})
+    ranges = dict(master.get("experiment_design", {}).get("parameters", {}))
+    synthesis = master.get("synthesis", {})
+    deposition_enabled = bool(synthesis.get("deposition", {}).get("enabled", False))
+    processing_enabled = bool(synthesis.get("post_processing", {}).get("enabled", False))
+    # Ignore stale/legacy parameter entries belonging to a disabled stage.
+    for key in list(ranges):
+        if key.startswith("stoichiometry_") and not deposition_enabled:
+            ranges.pop(key)
+        elif key in {"temperature_c", "duration_min", "cooling_rate_c_per_min"} and not processing_enabled:
+            ranges.pop(key)
     varied, constants = [], {}
     for key, spec in ranges.items():
         if spec.get("vary", False):
@@ -72,6 +81,12 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                 raise ValueError(f"Invalid fixed value for {key}.")
             constants[key] = val
 
+    requested_samples = n_samples
+    # A campaign with no varying parameters has only one unique definition.
+    # Do not create duplicate experiment folders just to satisfy the requested count.
+    if not varied:
+        n_samples = 1
+
     sampling_method = master.get("experiment_design", {}).get("sampling_method", "latin_hypercube")
     if sampling_method == "latin_hypercube":
         sampler = qmc.LatinHypercube(d=len(varied), seed=seed) if varied else None
@@ -84,11 +99,12 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
     for j, (key, lo, hi) in enumerate(varied):
         sampled[key] = qmc.scale(unit[:, [j]], [lo], [hi]).ravel()
 
-    proc = master.get("synthesis", {}).get("post_processing", {})
+    proc = synthesis.get("post_processing", {})
     methods = proc.get("methods") or ([proc.get("method")] if proc.get("method") else [])
     methods = [m for m in methods if m]
     if proc.get("enabled") and not methods:
         raise ValueError("Select at least one post-processing method.")
+    deposition = synthesis.get("deposition", {})
 
     out = Path(output_dir)
     exp_root = out / "experiments"
@@ -102,7 +118,8 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         # Preserve coefficients as user-defined relative stoichiometric ratios.
         post = {
             "enabled": bool(proc.get("enabled", False)),
-            "method": methods[i % len(methods)] if methods else None,
+            "methods": methods if proc.get("enabled", False) else [],
+            "method": methods[i % len(methods)] if methods and proc.get("enabled", False) else None,
             "atmosphere": proc.get("atmosphere"),
             "temperature_c": values.get("temperature_c"),
             "duration_min": values.get("duration_min"),
@@ -116,7 +133,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             "generated_at": _utc(),
             "materials": {"elements": elements, "stoichiometry": composition,
                           "areal_density": mats.get("areal_density")},
-            "synthesis": {"deposition": master.get("synthesis", {}).get("deposition", {}),
+            "synthesis": {"deposition": deposition,
                           "post_processing": post},
             "characterization": master.get("characterization", []),
             "campaign_definition": "../campaign_master.yaml",
@@ -155,6 +172,8 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / "experiment_space.png", dpi=160); plt.close(fig)
 
     manifest = {"campaign_id": master["campaign"]["id"], "number_of_experiments": n_samples,
+                "requested_number_of_experiments": requested_samples,
+                "generation_note": ("No varying parameters were defined; generated one unique experiment." if not varied else None),
                 "sampling_method": sampling_method, "seed": seed,
                 "generated_at": _utc(), "experiment_ids": [r["experiment_id"] for r in rows]}
     (out / "experiments" / "generation_manifest.yaml").write_text(

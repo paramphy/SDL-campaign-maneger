@@ -1,0 +1,12 @@
+INFO:     127.0.0.1:51783 - "GET /campaigns/new HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51783 - "GET /static/style.css?v=3 HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:64046 - "GET /static/app.js?v=3 HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:52320 - "POST /campaigns/new HTTP/1.1" 303 See Other
+INFO:     127.0.0.1:52320 - "GET /campaigns/xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49998 - "POST /campaigns/xxx/generate-experiments HTTP/1.1" 303 See Other
+INFO:     127.0.0.1:49998 - "GET /campaigns/xxx?generated=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49998 - "GET /campaigns/xxx/plots/temperature_c.png HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59223 - "GET /campaigns/xxx/plots/duration_min.png HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52655 - "GET /campaigns/xxx/plots/experiment_space.png HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:61910 - "GET /campaigns/xxx/plots/cooling_rate_c_per_min.png HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:62020 - "POST /campaigns/xxx/generate-experiments HTTP/1.1" 400 Bad Request

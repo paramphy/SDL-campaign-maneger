@@ -63,7 +63,9 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
     for key in list(ranges):
         if key.startswith("stoichiometry_") and not deposition_enabled:
             ranges.pop(key)
-        elif key in {"temperature_c", "duration_min", "cooling_rate_c_per_min"} and not processing_enabled:
+        elif key in {"gas_pressure_hPa", "ramp_C_per_min", "temperature_c", "duration_min", "cooling_rate_c_per_min", "quench_at_percent"} and not processing_enabled:
+            ranges.pop(key)
+        elif key in {"thickness_AD", "pressure_mTorr", "rate_%"} and not deposition_enabled:
             ranges.pop(key)
     varied, constants = [], {}
     for key, spec in ranges.items():
@@ -116,16 +118,41 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         composition = {el: values.get(f"stoichiometry_{el}") for el in elements}
         composition = {k: v for k, v in composition.items() if v is not None}
         # Preserve coefficients as user-defined relative stoichiometric ratios.
+        proc_setpoints = proc.get("setpoints", {})
+        atmosphere = proc.get("atmosphere")
+        gas_pressure = values.get("gas_pressure_hPa")
+        gas_pressures = ({atmosphere: gas_pressure} if atmosphere and gas_pressure is not None else {})
         post = {
             "enabled": bool(proc.get("enabled", False)),
             "methods": methods if proc.get("enabled", False) else [],
             "method": methods[i % len(methods)] if methods and proc.get("enabled", False) else None,
-            "atmosphere": proc.get("atmosphere"),
-            "temperature_c": values.get("temperature_c"),
-            "duration_min": values.get("duration_min"),
-            "cooling_rate_c_per_min": values.get("cooling_rate_c_per_min"),
+            "atmosphere": atmosphere,
+            "setpoints": {
+                "steps": [{
+                    "gas_pressures_hPa": gas_pressures,
+                    "flow": bool(proc_setpoints.get("flow", False)),
+                    "ramp_C/min": values.get("ramp_C_per_min"),
+                    "temperature_C": values.get("temperature_c"),
+                    "time_min": values.get("duration_min"),
+                }],
+                "cool_-C/min": values.get("cooling_rate_c_per_min"),
+                "quench_at_%": values.get("quench_at_percent"),
+                "forced_cooling": bool(proc_setpoints.get("forced_cooling", True)),
+            },
             "recipe_reference": proc.get("recipe_reference"),
         }
+        dep_setpoints = deposition.get("setpoints", {})
+        deposition_output = {
+            key: value for key, value in deposition.items() if key != "setpoints"
+        }
+        if deposition.get("enabled"):
+            deposition_output["setpoints"] = {
+                "thickness_AD": values.get("thickness_AD"),
+                "composition": composition,
+                "pressure_mTorr": values.get("pressure_mTorr"),
+                "rate_%": values.get("rate_%"),
+                "combi": bool(dep_setpoints.get("combi", True)),
+            }
         exp = {
             "schema_version": "2.0",
             "campaign_id": master["campaign"]["id"],
@@ -133,7 +160,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             "generated_at": _utc(),
             "materials": {"elements": elements, "stoichiometry": composition,
                           "areal_density": mats.get("areal_density")},
-            "synthesis": {"deposition": deposition,
+            "synthesis": {"deposition": deposition_output,
                           "post_processing": post},
             "characterization": master.get("characterization", []),
             "campaign_definition": "../campaign_master.yaml",

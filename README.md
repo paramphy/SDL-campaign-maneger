@@ -82,3 +82,27 @@ For a hidden background process and automatic startup at Windows sign-in, follow
 The campaign form now has independent enable controls for the sputtering/deposition stage and the sulfurization/post-processing stage. Sputtering composition limits are shown only when deposition is enabled. Processing temperature, duration, and cooling-rate controls are shown only when post-processing is enabled. Disabled-stage parameters are omitted from newly saved campaign definitions and ignored by experiment generation if they remain in an older definition.
 
 The requested experiment count is used whenever at least one parameter has a genuine varying lower/upper range. If every parameter is fixed, or no preparation-stage parameters are active, the generator creates exactly one experiment folder and one `experiment_setup.yaml`, even if a larger requested count is stored in the campaign master file. The generation manifest records both the requested and actual experiment counts.
+
+
+## Sputtering and single-step RTP setpoints
+
+The campaign YAML remains schema version 2.0. Sputtering and RTP numeric values are
+stored in the existing `experiment_design.parameters` mapping as fixed values or
+lower/upper ranges, so the existing Latin-hypercube and linear-grid samplers handle
+them consistently.
+
+- Sputtering: thickness (AD), pressure (mTorr), rate (%), composition, and the
+  combinatorial-deposition flag.
+- RTP: one treatment step only, with gas pressure (hPa), gas-flow flag, ramp rate,
+  temperature, and duration. Cooling rate, quench threshold, and forced-cooling
+  flag are process-level setpoints.
+- Characterization: hyperspectral imaging retains reflection-only or
+  reflection-and-transmission modes; RGB imaging is added in transmission mode.
+- The existing analysis output is retained. Every sampled numeric parameter gets
+  its own plot under `analysis/plots/`, alongside the sampled experiment-space
+  plot when at least two numeric parameters are present.
+
+The generated experiment YAML places sampled values into
+`synthesis.deposition.setpoints` and
+`synthesis.post_processing.setpoints.steps[0]`. No retry counters or runtime
+execution fields are added to the campaign definition.

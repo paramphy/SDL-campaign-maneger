@@ -158,6 +158,8 @@
 <div class="col-md-4"><label class="form-label">Substrate material</label><select class="form-select" name="substrate" required>{% for item in options.substrates %}<option value="{{ item.value }}" {% if dep.get('substrate','Fused silica')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-md-4"><label class="form-label">Substrate geometry</label><select class="form-select" name="sample_geometry" required>{% for item in options.geometries %}<option value="{{ item.value }}" {% if dep.get('sample_geometry','Circular')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
 <div class="col-md-6"><label class="form-label">Recipe reference</label><input class="form-control" name="deposition_recipe" value="{{ dep.get('recipe_reference','') }}"></div>
+<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="deposition_combi" {% if dep.get('setpoints',{}).get('combi',true) %}checked{% endif %}> Combinatorial deposition</label></div>
+<div class="col-12"><div class="form-text">Thickness, pressure and deposition rate are configured as fixed values or sampled ranges in Experiment design above.</div></div>
 </div>
 </div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">5. CALPHAD calculation</div><div class="card-body">
@@ -172,8 +174,10 @@
 <div id="processing-settings" class="row g-3" {% if not proc.get('enabled',True) %}hidden{% endif %}>
 <div class="col-md-12"><label class="form-label d-block">Treatment methods</label><div class="d-flex flex-wrap gap-3">{% for method in ['Sulfurization','Oxidation','Annealing'] %}<label class="form-check"><input class="form-check-input" type="checkbox" name="processing_methods" value="{{ method }}" {% if method in proc.get('methods',[proc.get('method','Sulfurization')]) %}checked{% endif %}> {{ method }}</label>{% endfor %}</div></div>
 <div class="col-md-4"><label class="form-label">Atmosphere</label><select class="form-select" name="atmosphere" required>{% for item in options.atmospheres %}<option value="{{ item.value }}" {% if proc.get('atmosphere','Sulfur vapour')==item.value %}selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
-<div class="col-12"><div class="alert alert-light mb-0">Temperature, duration and cooling rate are configured below as varying ranges or fixed values.</div></div>
+<div class="col-12"><div class="alert alert-light mb-0">RTP uses one treatment step. Gas pressure, ramp rate, temperature, duration, cooling rate and quench threshold are configured below as fixed values or sampled ranges.</div></div>
 <div class="col-md-6"><label class="form-label">Recipe reference</label><input class="form-control" name="processing_recipe" value="{{ proc.get('recipe_reference','') }}"></div>
+<div class="col-md-6"><label class="form-check mt-2"><input class="form-check-input" type="checkbox" name="rtp_flow" {% if proc.get('setpoints',{}).get('flow',false) %}checked{% endif %}> Enable gas flow</label></div>
+<div class="col-md-6"><label class="form-check mt-2"><input class="form-check-input" type="checkbox" name="forced_cooling" {% if proc.get('setpoints',{}).get('forced_cooling',true) %}checked{% endif %}> Forced cooling</label></div>
 </div>
 </div></div>
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">7. Characterization</div><div class="card-body row g-3">
@@ -189,6 +193,22 @@
       <select class="form-select" name="hyperspectral_mode" id="hyperspectral_mode">
         <option value="reflection_only" {% if hs.mode == 'reflection_only' %}selected{% endif %}>Reflection only</option>
         <option value="reflection_and_transmission" {% if hs.mode == 'reflection_and_transmission' %}selected{% endif %}>Reflection and transmission</option>
+      </select>
+    </div>
+  </div>
+</div>
+<div class="col-12"><hr class="my-1"></div>
+<div class="col-12">
+  <div class="form-check">
+    <input class="form-check-input" type="checkbox" name="rgb_enabled" id="rgb_enabled"
+      {% if 'rgb' in legacy_chars %}checked{% endif %}>
+    <label class="form-check-label fw-semibold" for="rgb_enabled">RGB imaging</label>
+  </div>
+  <div class="row mt-2">
+    <div class="col-md-6">
+      <label class="form-label" for="rgb_mode">Acquisition mode</label>
+      <select class="form-select" name="rgb_mode" id="rgb_mode">
+        <option value="T" {% if (chars_list|selectattr('technique','equalto','rgb')|first|default({})).get('mode','T') == 'T' %}selected{% endif %}>Transmission</option>
       </select>
     </div>
   </div>

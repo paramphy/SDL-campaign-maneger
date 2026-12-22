@@ -46,6 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const selected = elements.filter(x => x.checked);
     stoichContainer.replaceChildren();
     selected.forEach(input => stoichContainer.append(parameterCard(`stoichiometry_${input.value}`, `${input.value} stoichiometric coefficient`, savedParams[`stoichiometry_${input.value}`] || {})));
+    [["thickness_AD","Deposition thickness (AD)"],["pressure_mTorr","Sputtering pressure (mTorr)"],["rate_%","Deposition rate (%)"]].forEach(([k,l]) => stoichContainer.append(parameterCard(k,l,savedParams[k] || {})));
     if (!selected.length) { const n=document.createElement("div"); n.className="text-secondary small"; n.textContent="Select available target elements above."; stoichContainer.append(n); }
   }
   function renderProcessParameters() {
@@ -59,7 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
       section.querySelectorAll("input, select, textarea").forEach(el => { el.disabled = disabled; });
     }
     if (disabled) { processContainer.replaceChildren(); return; }
-    [["temperature_c","Processing temperature (°C)"],["duration_min","Processing duration (min)"],["cooling_rate_c_per_min","Cooling rate (°C/min)"]].forEach(([k,l]) => processContainer.append(parameterCard(k,l,saved[k] || {})));
+    [["gas_pressure_hPa","RTP gas pressure (hPa)"],["ramp_C_per_min","RTP ramp rate (°C/min)"],["temperature_c","Processing temperature (°C)"],["duration_min","Processing duration (min)"],["cooling_rate_c_per_min","Cooling rate (°C/min)"],["quench_at_percent","Quench threshold (%)"]].forEach(([k,l]) => processContainer.append(parameterCard(k,l,saved[k] || {})));
   }
   function renderSelected() {
     const selected = elements.filter(x => x.checked);

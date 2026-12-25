@@ -40,7 +40,10 @@ def test_generation_uses_descriptive_directories_and_preserves_stable_ids(tmp_pa
         setup = folder / "experiment_setup.yaml"
         assert folder.is_dir()
         assert setup.is_file()
-        data = yaml.safe_load(setup.read_text(encoding="utf-8"))
+        raw_yaml = setup.read_text(encoding="utf-8")
+        data = yaml.safe_load(raw_yaml)
+        assert "&id" not in raw_yaml and "*id" not in raw_yaml
+        assert "areal_density" not in data["materials"]
         assert data["experiment_id"] == f"EXP_{index:04d}"
         assert data["experiment_name"] == descriptive_name
         assert data["campaign_id"] == "test-campaign"
@@ -52,3 +55,7 @@ def test_generation_uses_descriptive_directories_and_preserves_stable_ids(tmp_pa
         assert mapping["setup_file"] == "experiment_setup.yaml"
     assert not any(path.name.startswith("EXP_") for path in experiment_root.iterdir())
     assert (experiment_root / "generation_manifest.yaml").is_file()
+    plots = tmp_path / "analysis" / "plots"
+    assert (plots / "experiment_space.html").is_file()
+    assert (plots / "parallel_coordinates.html").is_file()
+    assert list(plots.glob("*.html"))

@@ -87,7 +87,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const previewRanking = document.getElementById("naming-preview-ranking");
   const previewNames = document.getElementById("naming-preview-names");
   const previewList = document.getElementById("naming-preview-list");
-  const campaignNamePreview = document.getElementById("campaign-name-preview");
   let previewTimer = null;
   async function updateNamingPreview() {
     if (!campaignForm || !previewStatus) return;
@@ -96,7 +95,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const response = await fetch("/campaigns/preview-naming", { method: "POST", body: new FormData(campaignForm), credentials: "same-origin" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Complete the required campaign fields.");
-      campaignNamePreview.value = data.campaign_name;
       previewStatus.textContent = data.number_of_experiments + " experiment(s) · process " + data.process_code + " · created " + data.created_at;
       previewRanking.replaceChildren();
       const heading = document.createElement("div"); heading.className = "fw-semibold"; heading.textContent = "Automatic parameter ranking"; previewRanking.append(heading);

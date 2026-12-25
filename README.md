@@ -149,3 +149,17 @@ campaign naming metadata. Descriptive names are stored separately in each
 experiment YAML; stable `EXP_xxxx` IDs, folder names and instrument communication
 filenames are unchanged. Existing analysis plots are retained; no additional
 plots are introduced by the naming feature.
+
+
+## Campaign form fields and deposition loading
+
+The campaign identifier is generated internally and retained as the stable campaign
+ID; it is not a researcher-entered name. The human-readable campaign and experiment
+names are generated automatically. The form therefore asks the researcher only for
+the researcher/group name and scientific objective in the campaign-information
+section.
+
+Areal density / deposition thickness is configured once in the deposition
+parameter controls. It can either be varied between lower and upper limits or
+kept constant. The separate optional areal-density field has been removed to avoid
+two competing inputs for the same sample-loading quantity.

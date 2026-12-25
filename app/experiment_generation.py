@@ -254,21 +254,24 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         fig.update_layout(template="plotly_white", hovermode="closest")
         fig.write_html(plots / "experiment_space.html", include_plotlyjs="cdn", full_html=True)
 
-        # Normalize each numeric parameter for a readable parallel-coordinates
-        # overview; the original values remain available in hover information.
-        matrix = frame[numeric_keys].astype(float)
-        minima, maxima = matrix.min(), matrix.max()
-        spans = maxima - minima
-        normalized = (matrix - minima).div(spans.where(spans != 0), axis=1).fillna(0.5)
-        normalized.insert(0, "experiment_id", frame["experiment_id"])
+        # Plot the generated setpoints directly, without min-max normalization.
+        # Plotly gives each dimension its own axis range, so values remain in
+        # their original units and can be interpreted as real experimental
+        # setpoints (rather than relative 0–1 coordinates).
+        parameter_space = frame[numeric_keys].astype(float).copy()
+        parameter_space.insert(0, "experiment_id", frame["experiment_id"])
         fig = px.parallel_coordinates(
-            normalized,
+            parameter_space,
             dimensions=numeric_keys,
             color=numeric_keys[0],
             labels={key: key.replace("_", " ") for key in numeric_keys},
             title=f"Parallel coordinates — {len(rows)} experiments",
         )
-        fig.update_layout(template="plotly_white", height=650)
+        fig.update_layout(
+            template="plotly_white",
+            height=650,
+            coloraxis_colorbar_title_text=numeric_keys[0].replace("_", " "),
+        )
         fig.write_html(plots / "parallel_coordinates.html", include_plotlyjs="cdn", full_html=True)
 
     manifest = {"campaign_id": master["campaign"]["id"],

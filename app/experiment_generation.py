@@ -113,6 +113,12 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
     out = Path(output_dir)
     exp_root = out / "experiments"
     exp_root.mkdir(parents=True, exist_ok=True)
+    existing_experiment_dirs = [path for path in exp_root.iterdir() if path.is_dir()]
+    if existing_experiment_dirs:
+        raise FileExistsError(
+            "Experiment directories already exist. Archive or remove the previous "
+            "experiment set before generating a new one."
+        )
     rows = []
     experiment_payloads = []
     for i in range(n_samples):

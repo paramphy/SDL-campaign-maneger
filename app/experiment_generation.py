@@ -198,6 +198,39 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         ax.set_xlabel(numeric_keys[0]); ax.set_ylabel(numeric_keys[1]); ax.set_title("Sampled experiment space")
         ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / "experiment_space.png", dpi=160); plt.close(fig)
 
+    # Parallel-coordinates view of the complete generated design space.
+    # Each experiment is one line; each vertical axis is a normalized parameter.
+    if len(numeric_keys) >= 2:
+        matrix = np.asarray([[float(row[key]) for key in numeric_keys] for row in rows], dtype=float)
+        minima = np.nanmin(matrix, axis=0)
+        maxima = np.nanmax(matrix, axis=0)
+        spans = maxima - minima
+        normalized = np.divide(
+            matrix - minima,
+            spans,
+            out=np.full_like(matrix, 0.5),
+            where=spans > 0,
+        )
+
+        fig_width = max(10, min(18, 1.15 * len(numeric_keys)))
+        fig, ax = plt.subplots(figsize=(fig_width, 6))
+        x_positions = np.arange(len(numeric_keys))
+        for experiment_values in normalized:
+            ax.plot(x_positions, experiment_values, color="#2878B5",
+                    alpha=0.32, linewidth=1.0)
+        ax.set_xticks(x_positions)
+        ax.set_xticklabels([key.replace("_", " ") for key in numeric_keys],
+                           rotation=35, ha="right")
+        ax.set_ylim(-0.05, 1.05)
+        ax.set_yticks([0, 0.5, 1])
+        ax.set_yticklabels(["Min", "Mid", "Max"])
+        ax.set_ylabel("Normalized parameter range")
+        ax.set_title(f"Parallel coordinates — {len(rows)} experiments")
+        ax.grid(axis="y", alpha=0.25)
+        fig.tight_layout()
+        fig.savefig(plots / "parallel_coordinates.png", dpi=180)
+        plt.close(fig)
+
     manifest = {"campaign_id": master["campaign"]["id"], "number_of_experiments": n_samples,
                 "requested_number_of_experiments": requested_samples,
                 "generation_note": ("No varying parameters were defined; generated one unique experiment." if not varied else None),

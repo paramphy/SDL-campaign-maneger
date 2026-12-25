@@ -33,7 +33,7 @@ def test_valid_form_builds_schema_v2_and_automatic_campaign_name():
 
     assert config["schema_version"] == "2.0"
     assert config["campaign"]["id"] == "test-campaign"
-    assert config["campaign"]["name"] == "Cu_SULF_20261225T084500Z"
+    assert config["campaign"]["name"] == "Cu-S_SULF_20261225T084500Z"
     assert config["campaign"]["created_at"] == "2026-12-25T08:45:00Z"
     assert config["materials"]["elements"] == ["Cu"]
     assert config["experiment_design"]["number_of_experiments"] == 3

@@ -41,12 +41,20 @@ def process_code(methods=None, enabled=True):
     return "-".join(PROCESS_CODES[name] for name in ordered) or "ASDEP"
 
 
-def elements_token(elements):
-    return "-".join(str(element) for element in elements)
+def elements_token(elements, code=None):
+    # Selected elements are sputtering targets. Sulfur and oxygen are included
+    # in the descriptive material-system token when those treatments are used.
+    ordered = list(elements)
+    if code and "SULF" in code.split("-") and "S" not in ordered:
+        ordered.append("S")
+    if code and "OX" in code.split("-") and "O" not in ordered:
+        ordered.append("O")
+    return "-".join(str(element) for element in ordered)
 
 
 def campaign_name(elements, methods, created_at, processing_enabled=True):
-    return f"{elements_token(elements)}_{process_code(methods, processing_enabled)}_{timestamp_token(created_at)}"
+    code = process_code(methods, processing_enabled)
+    return f"{elements_token(elements, code)}_{code}_{timestamp_token(created_at)}"
 
 
 def _is_scientific_number(key, value):
@@ -100,7 +108,7 @@ def build_experiment_names(elements, code, rows):
     for index, row in enumerate(rows, 1):
         row_method = row.get("post_processing_method")
         row_code = process_code([row_method], True) if row_method else code
-        parts = [elements_token(elements), row_code]
+        parts = [elements_token(elements, row_code), row_code]
         for parameter in selected:
             parts.append(
                 f"{parameter['abbreviation']}{_format_value(row[parameter['parameter']])}{parameter['unit']}"

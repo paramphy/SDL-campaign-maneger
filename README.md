@@ -90,12 +90,11 @@ The naming scheme deliberately separates **stable machine identifiers** from **h
 
 The following identifiers and paths are part of the file-system contract used by downstream orchestration and instrument agents:
 
-- Campaign ID, for example `CMP_a1b2c3d4`.
-- Experiment ID, for example `EXP_0001`.
-- Experiment directory, for example `experiments/EXP_0001/`.
-- Experiment setup filename, always `experiment_setup.yaml`.
+- Campaign ID, for example `CMP_a1b2c3d4`, remains the database/API identity.
+- Experiment ID, for example `EXP_0001`, remains the stable orchestration/task identity.
+- Experiment setup filename remains `experiment_setup.yaml`.
 
-The descriptive naming feature does **not** rename experiment directories, change experiment IDs, or change the setup filename. Orchestration software should continue to discover and refer to experiments using the existing IDs and paths.
+New campaign folders and experiment folders use descriptive names. The stable IDs remain in the YAML and generation manifest. Orchestration must resolve experiment IDs to directories through `experiments/generation_manifest.yaml`; it must not assume that an experiment directory is named `EXP_xxxx`.
 
 ### Descriptive campaign name
 
@@ -149,14 +148,14 @@ Parameter abbreviations include `T` (temperature), `t` (duration), `D` (depositi
 
 The final three-digit sequence component keeps descriptive names unique when rounded parameter values coincide. The complete parameter ranking is saved in the generation manifest and campaign naming metadata.
 
-**Important:** `experiment_name` is descriptive metadata only. It must not be used as a directory name, replacement experiment ID, or orchestration lookup key. Existing integrations should continue using `experiment_id` and the `EXP_xxxx` directory.
+**Important:** `experiment_name` is both the descriptive name and the new experiment-directory name. It does not replace `experiment_id`. Orchestration should continue using the stable `experiment_id` as its identity and resolve its folder using the manifest mapping.
 
 ## Generated files
 
 A campaign storage directory has the following general structure:
 
 ```text
-<CAMPAIGN_ID>/
+<ELEMENTS>_<PROCESS>_<UTC_TIMESTAMP>/
   campaign_master.yaml
   experiment_setup.yaml
   versions/
@@ -164,9 +163,9 @@ A campaign storage directory has the following general structure:
       experiment_setup.yaml
   experiments/
     generation_manifest.yaml
-    EXP_0001/
+    <descriptive-experiment-name>/
       experiment_setup.yaml
-    EXP_0002/
+    <descriptive-experiment-name>/
       experiment_setup.yaml
   analysis/
     parameter_variations.csv
@@ -182,11 +181,11 @@ A campaign storage directory has the following general structure:
 - `campaign_master.yaml` is the current campaign definition used for experiment generation.
 - `experiment_setup.yaml` at the campaign root is the compatibility copy of the latest campaign definition.
 - `versions/` stores saved campaign-definition versions.
-- Each `experiments/EXP_xxxx/experiment_setup.yaml` contains the sampled values for one experiment, its stable `experiment_id`, and its descriptive `experiment_name`.
-- `generation_manifest.yaml` records generation details, experiment names, and parameter-ranking metadata.
+- Each `experiments/<experiment_name>/experiment_setup.yaml` contains the sampled values, stable `experiment_id`, descriptive `experiment_name`, and descriptive `campaign_name`.
+- `generation_manifest.yaml` maps each stable `experiment_id` to its descriptive name, directory, and setup filename, in addition to generation and parameter-ranking metadata.
 - `analysis/` contains the sampled parameter table and plots. Each sampled numeric parameter has its own plot; an experiment-space plot is also produced when at least two numeric parameters are available.
 
-Do not generate a second experiment set in the same campaign folder without first archiving or removing the previous `experiments/EXP_xxxx` folders. Existing experiment folders are deliberately not overwritten.
+Do not generate a second experiment set in the same campaign folder without first archiving or removing the previous descriptive experiment folders. Existing experiment folders are deliberately not overwritten. Existing campaigns retain the storage path already recorded in the database; only newly created campaigns use descriptive campaign-folder names.
 
 ## Characterization options
 

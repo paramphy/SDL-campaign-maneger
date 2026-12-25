@@ -46,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const selected = elements.filter(x => x.checked);
     stoichContainer.replaceChildren();
     selected.forEach(input => stoichContainer.append(parameterCard(`stoichiometry_${input.value}`, `${input.value} stoichiometric coefficient`, savedParams[`stoichiometry_${input.value}`] || {})));
-    [["thickness_AD","Areal density / deposition thickness (AD)"],["pressure_mTorr","Sputtering pressure (mTorr)"],["rate_%","Deposition rate (%)"]].forEach(([k,l]) => stoichContainer.append(parameterCard(k,l,savedParams[k] || {})));
+    [["thickness_AD","Deposition thickness (AD)"],["pressure_mTorr","Sputtering pressure (mTorr)"],["rate_%","Deposition rate (%)"]].forEach(([k,l]) => stoichContainer.append(parameterCard(k,l,savedParams[k] || {})));
     if (!selected.length) { const n=document.createElement("div"); n.className="text-secondary small"; n.textContent="Select available target elements above."; stoichContainer.append(n); }
   }
   function renderProcessParameters() {

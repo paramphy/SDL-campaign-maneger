@@ -3,11 +3,11 @@ from starlette.datastructures import FormData
 from app.main import form_to_config
 
 
-def test_valid_form_builds_schema_v2_campaign():
+def _valid_fields():
     fields = [
         ("campaign_id", "test-campaign"),
         ("campaign_created_at", "2026-12-25T08:45:00Z"),
-        ("campaign_name", "Test campaign"),
+        ("campaign_name", "Old campaign label"),
         ("researcher", "Test researcher"),
         ("elements", "Cu"),
         ("deposition_enabled", "on"),
@@ -25,8 +25,11 @@ def test_valid_form_builds_schema_v2_campaign():
     }
     for key, value in fixed_parameters.items():
         fields.extend([(f"vary_{key}", "fixed"), (f"{key}_value", value)])
+    return fields
 
-    config = form_to_config(FormData(fields))
+
+def test_valid_form_builds_schema_v2_and_automatic_campaign_name():
+    config = form_to_config(FormData(_valid_fields()))
 
     assert config["schema_version"] == "2.0"
     assert config["campaign"]["id"] == "test-campaign"
@@ -39,3 +42,13 @@ def test_valid_form_builds_schema_v2_campaign():
     }
     assert config["synthesis"]["deposition"]["enabled"] is True
     assert config["synthesis"]["post_processing"]["methods"] == ["Sulfurization"]
+
+
+def test_legacy_campaign_name_and_creation_time_survive_editing():
+    fields = _valid_fields()
+    fields.append(("preserve_campaign_name", "true"))
+    config = form_to_config(FormData(fields))
+
+    assert config["campaign"]["name"] == "Old campaign label"
+    assert config["campaign"]["created_at"] == "2026-12-25T08:45:00Z"
+    assert config["naming"]["preserve_campaign_name"] is True

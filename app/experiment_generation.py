@@ -12,11 +12,16 @@ from datetime import datetime, timezone
 import yaml
 import numpy as np
 from scipy.stats import qmc
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+import plotly.express as px
+import pandas as pd
 
 from app.naming import build_experiment_names
+
+
+class ReadableSafeDumper(yaml.SafeDumper):
+    """Avoid YAML anchors for repeated scientific dictionaries."""
+    def ignore_aliases(self, data):
+        return True
 
 
 def _utc():
@@ -113,7 +118,14 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
     out = Path(output_dir)
     exp_root = out / "experiments"
     exp_root.mkdir(parents=True, exist_ok=True)
+    existing_experiment_dirs = [path for path in exp_root.iterdir() if path.is_dir()]
+    if existing_experiment_dirs:
+        raise FileExistsError(
+            "Experiment directories already exist. Archive or remove the previous "
+            "experiment set before generating a new one."
+        )
     rows = []
+    experiment_payloads = []
     for i in range(n_samples):
         values = dict(constants)
         values.update({k: float(v[i]) for k, v in sampled.items()})
@@ -158,19 +170,16 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         exp = {
             "schema_version": "2.0",
             "campaign_id": master["campaign"]["id"],
+            "campaign_name": master.get("campaign", {}).get("name"),
             "experiment_id": f"EXP_{i+1:04d}",
             "generated_at": _utc(),
-            "materials": {"elements": elements, "stoichiometry": composition,
-                          "areal_density": mats.get("areal_density")},
+            "materials": {"elements": elements, "stoichiometry": dict(composition)},
             "synthesis": {"deposition": deposition_output,
                           "post_processing": post},
             "characterization": master.get("characterization", []),
-            "campaign_definition": "../campaign_master.yaml",
+            "campaign_definition": "../../campaign_master.yaml",
         }
-        folder = exp_root / exp["experiment_id"]
-        folder.mkdir(parents=True, exist_ok=False)
-        (folder / "experiment_setup.yaml").write_text(
-            yaml.safe_dump(exp, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        experiment_payloads.append(exp)
         row = {"experiment_id": exp["experiment_id"], **values,
                "post_processing_method": post["method"] or ""}
         rows.append(row)
@@ -180,15 +189,32 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         from app.naming import process_code
         process = process_code(methods, bool(proc.get("enabled", False)))
     experiment_names, parameter_ranking = build_experiment_names(elements, process, rows)
-    for index, (row, descriptive_name) in enumerate(zip(rows, experiment_names), start=1):
+    experiment_mapping = []
+    for index, (row, descriptive_name, experiment_data) in enumerate(
+        zip(rows, experiment_names, experiment_payloads), start=1
+    ):
+        # The descriptive name is the directory name; the stable EXP_xxxx ID
+        # remains in YAML and in the manifest for orchestration/task identity.
+        if not descriptive_name or len(descriptive_name) > 180 or not all(
+            char.isalnum() or char in "-_." for char in descriptive_name
+        ) or descriptive_name.endswith((".", " ")):
+            raise ValueError(f"Generated experiment name is not a safe folder name: {descriptive_name!r}")
+        experiment_dir = exp_root / descriptive_name
+        experiment_dir.mkdir(parents=True, exist_ok=False)
         row["experiment_name"] = descriptive_name
-        experiment_file = exp_root / f"EXP_{index:04d}" / "experiment_setup.yaml"
-        experiment_data = yaml.safe_load(experiment_file.read_text(encoding="utf-8"))
         experiment_data["experiment_name"] = descriptive_name
+        experiment_data["campaign_name"] = master.get("campaign", {}).get("name")
+        experiment_file = experiment_dir / "experiment_setup.yaml"
         experiment_file.write_text(
-            yaml.safe_dump(experiment_data, sort_keys=False, allow_unicode=True),
+            yaml.dump(experiment_data, Dumper=ReadableSafeDumper, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
         )
+        experiment_mapping.append({
+            "experiment_id": row["experiment_id"],
+            "experiment_name": descriptive_name,
+            "directory": descriptive_name,
+            "setup_file": "experiment_setup.yaml",
+        })
 
     # Save machine-readable design table.
     import csv
@@ -201,54 +227,54 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
     plots.mkdir(parents=True, exist_ok=True)
     numeric_keys = [k for k in keys if k not in {"experiment_id", "post_processing_method"}
                     and any(isinstance(r.get(k), (int, float)) for r in rows)]
+    # Interactive Plotly outputs. HTML files are self-contained with the Plotly
+    # JavaScript bundle, so they can be opened directly from the campaign folder.
+    frame = pd.DataFrame(rows)
+    frame["experiment_id"] = [row["experiment_id"] for row in rows]
     for key in numeric_keys:
-        vals = [r.get(key) for r in rows]
-        fig, ax = plt.subplots(figsize=(8, 4.5))
-        ax.scatter(range(1, n_samples + 1), vals)
-        ax.set_xlabel("Experiment number"); ax.set_ylabel(key.replace("_", " "))
-        ax.set_title(f"{key.replace('_', ' ').title()} across generated experiments")
-        ax.grid(True, alpha=.25); fig.tight_layout()
-        fig.savefig(plots / f"{key}.png", dpi=160); plt.close(fig)
-    if len(numeric_keys) >= 2:
-        fig, ax = plt.subplots(figsize=(6, 5))
-        ax.scatter([r[numeric_keys[0]] for r in rows], [r[numeric_keys[1]] for r in rows])
-        ax.set_xlabel(numeric_keys[0]); ax.set_ylabel(numeric_keys[1]); ax.set_title("Sampled experiment space")
-        ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / "experiment_space.png", dpi=160); plt.close(fig)
-
-    # Parallel-coordinates view of the complete generated design space.
-    # Each experiment is one line; each vertical axis is a normalized parameter.
-    if len(numeric_keys) >= 2:
-        matrix = np.asarray([[float(row[key]) for key in numeric_keys] for row in rows], dtype=float)
-        minima = np.nanmin(matrix, axis=0)
-        maxima = np.nanmax(matrix, axis=0)
-        spans = maxima - minima
-        normalized = np.divide(
-            matrix - minima,
-            spans,
-            out=np.full_like(matrix, 0.5),
-            where=spans > 0,
+        fig = px.scatter(
+            frame, x="experiment_id", y=key,
+            hover_data=[column for column in numeric_keys if column != key],
+            title=f"{key.replace('_', ' ').title()} across generated experiments",
+            labels={"experiment_id": "Experiment", key: key.replace("_", " ")},
         )
+        fig.update_traces(marker={"size": 9})
+        fig.update_layout(template="plotly_white", hovermode="closest")
+        fig.write_html(plots / f"{key}.html", include_plotlyjs="cdn", full_html=True)
 
-        fig_width = max(10, min(18, 1.15 * len(numeric_keys)))
-        fig, ax = plt.subplots(figsize=(fig_width, 6))
-        x_positions = np.arange(len(numeric_keys))
-        for experiment_values in normalized:
-            ax.plot(x_positions, experiment_values, color="#2878B5",
-                    alpha=0.32, linewidth=1.0)
-        ax.set_xticks(x_positions)
-        ax.set_xticklabels([key.replace("_", " ") for key in numeric_keys],
-                           rotation=35, ha="right")
-        ax.set_ylim(-0.05, 1.05)
-        ax.set_yticks([0, 0.5, 1])
-        ax.set_yticklabels(["Min", "Mid", "Max"])
-        ax.set_ylabel("Normalized parameter range")
-        ax.set_title(f"Parallel coordinates — {len(rows)} experiments")
-        ax.grid(axis="y", alpha=0.25)
-        fig.tight_layout()
-        fig.savefig(plots / "parallel_coordinates.png", dpi=180)
-        plt.close(fig)
+    if len(numeric_keys) >= 2:
+        x_key, y_key = numeric_keys[:2]
+        fig = px.scatter(
+            frame, x=x_key, y=y_key, color="post_processing_method",
+            hover_name="experiment_id", hover_data=numeric_keys,
+            title="Sampled experiment space",
+            labels={x_key: x_key.replace("_", " "), y_key: y_key.replace("_", " ")},
+        )
+        fig.update_traces(marker={"size": 10})
+        fig.update_layout(template="plotly_white", hovermode="closest")
+        fig.write_html(plots / "experiment_space.html", include_plotlyjs="cdn", full_html=True)
 
-    manifest = {"campaign_id": master["campaign"]["id"], "number_of_experiments": n_samples,
+        # Normalize each numeric parameter for a readable parallel-coordinates
+        # overview; the original values remain available in hover information.
+        matrix = frame[numeric_keys].astype(float)
+        minima, maxima = matrix.min(), matrix.max()
+        spans = maxima - minima
+        normalized = (matrix - minima).div(spans.where(spans != 0), axis=1).fillna(0.5)
+        normalized.insert(0, "experiment_id", frame["experiment_id"])
+        fig = px.parallel_coordinates(
+            normalized,
+            dimensions=numeric_keys,
+            color=numeric_keys[0],
+            labels={key: key.replace("_", " ") for key in numeric_keys},
+            title=f"Parallel coordinates — {len(rows)} experiments",
+        )
+        fig.update_layout(template="plotly_white", height=650)
+        fig.write_html(plots / "parallel_coordinates.html", include_plotlyjs="cdn", full_html=True)
+
+    manifest = {"campaign_id": master["campaign"]["id"],
+                "campaign_name": master.get("campaign", {}).get("name"),
+                "number_of_experiments": n_samples,
+                "experiments": experiment_mapping,
                 "requested_number_of_experiments": requested_samples,
                 "generation_note": ("No varying parameters were defined; generated one unique experiment." if not varied else None),
                 "sampling_method": sampling_method, "seed": seed,
@@ -257,7 +283,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                 "naming": {"process_code": process, "selected_parameters": parameter_ranking[:2],
                            "parameter_ranking": parameter_ranking}}
     (out / "experiments" / "generation_manifest.yaml").write_text(
-        yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+        yaml.dump(manifest, Dumper=ReadableSafeDumper, sort_keys=False), encoding="utf-8")
     return manifest
 
 

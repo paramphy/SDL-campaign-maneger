@@ -1,165 +1,221 @@
 # SDL Campaign Manager
 
-## What changed
+A web application for defining, preparing, and organizing combinatorial thin-film experiments. Researchers configure campaign-level scientific objectives and synthesis/characterization settings; the application stores the campaign definition as YAML and generates individual experiment setup files.
 
-- Periodic-table elements can be disabled by configuring `available_elements` in `config/options.yaml`.
-- Manual candidate-composition entry has been removed.
-- Each selected element has a parameter control: vary between lower/upper stoichiometry limits or keep a fixed coefficient.
-- Processing methods are clickable multi-select options: Sulfurization, Oxidation, Annealing.
-- Processing temperature, duration and cooling rate can independently vary or remain fixed.
-- User specifies the exact number of experiments (1–10,000) and chooses either Latin hypercube sampling or a linear-range grid.
-- Linear-range grid mode calculates a balanced number of evenly spaced levels per varying dimension from the requested experiment count, then selects exactly that many evenly distributed grid points without materialising the full Cartesian product.
-- Each experiment gets its own `experiments/EXP_xxxx/experiment_setup.yaml`.
-- Campaign-level CSV and plots are saved in `analysis/` and displayed on the campaign detail page.
-- Materials Project and MatterSim are represented by one campaign-level candidate-phase generation option. The resulting phase list belongs to the campaign definition, not individual experiment files.
-- CALPHAD is requested once from the campaign definition content, not from individual experiment files.
-- Removed unused free-text notes, material-system and candidate-phase inputs, deposition source-material input, and characterization measurement-coordinate input.
+The Campaign Manager is a preparation and configuration tool. It does not directly control instruments. Experiment execution is handled by the separate SDL orchestration and instrument-agent software.
 
-## Install / run (Windows)
+## What the application does
+
+- Builds campaign definitions using the configured periodic-table target list.
+- Lets the researcher specify relative stoichiometric coefficients for selected deposition targets.
+- Configures deposition and post-processing stages independently.
+- Supports fixed values and lower/upper ranges for scientific parameters.
+- Generates experiment designs using Latin hypercube sampling or a linear-range grid.
+- Writes one YAML setup file for each generated experiment.
+- Produces a CSV table and interactive Plotly HTML plots describing the generated design.
+- Stores campaign versions and keeps campaign metadata in the application database.
+- Can write a campaign-level CALPHAD request for an externally configured solver adapter.
+
+## Installation and launch (Windows)
 
 1. Back up the existing `config/app_config.yaml`, `data/`, and campaign storage folder.
-2. Replace the application source with the supplied `app/` folder; merge `config/options.yaml` and preserve your `config/app_config.yaml`.
-3. Edit `config/options.yaml` and set `available_elements` to the symbols of targets physically available in the lab, e.g. `['Cu', 'Zn', 'S']` only if those are genuinely available. Empty list means all elements are enabled.
-4. Grey periodic-table elements are unavailable targets. Configure `available_elements` with the exact symbols that are physically available; elements not in this list are grey and cannot be selected. An empty list intentionally keeps all elements enabled.
-5. Install dependencies: `pip install -r requirements.txt`.
-6. Run `run_windows.bat`, then open `http://localhost:8001/`.
+2. Deploy the application source, including the `app/` directory.
+3. Merge the supplied `config/options.yaml` settings while preserving the existing `config/app_config.yaml`.
+4. Edit `config/options.yaml` and set `available_elements` to the symbols of the sputtering targets physically available in the lab. For example, `['Cu', 'Zn', 'S']`. An empty list enables all elements.
+5. Install dependencies:
 
-## Generated campaign structure
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+6. Run `run_windows.bat` and open [http://localhost:8001/](http://localhost:8001/).
+
+For a hidden background process and automatic startup at Windows sign-in, see [WINDOWS_BACKGROUND_TUTORIAL.md](WINDOWS_BACKGROUND_TUTORIAL.md).
+
+## Creating a campaign
+
+1. Open **New campaign**.
+2. Select the available deposition target elements in the periodic table.
+3. Enter the researcher/group name and the scientific objective.
+4. Enable or disable deposition and post-processing as appropriate.
+5. Configure each active scientific parameter as either:
+   - **Fixed** — one value is used for every experiment.
+   - **Vary** — lower and upper bounds are sampled to create the experiment set.
+6. Choose the experiment preparation method and requested number of experiments.
+7. Select the required characterization techniques and save the campaign.
+8. Generate the experiment set from the campaign detail page.
+
+The form has one deposition-thickness control, represented internally by the `thickness_AD` parameter. It can be fixed or varied like the other numeric deposition parameters. The unused `materials.areal_density` field is not copied into generated experiment YAML.
+
+### Deposition and post-processing
+
+Deposition parameters can include:
+
+- Target-element stoichiometry coefficients.
+- Thickness / areal density (`thickness_AD`).
+- Sputtering pressure (`pressure_mTorr`).
+- Deposition rate (`rate_%`).
+- The combinatorial-deposition flag.
+
+Post-processing supports the configured methods Sulfurization, Oxidation, and Annealing. Its numeric setpoints include:
+
+- RTP temperature (`temperature_c`).
+- Treatment duration (`duration_min`).
+- Gas pressure (`gas_pressure_hPa`).
+- Ramp rate (`ramp_C_per_min`).
+- Cooling rate (`cooling_rate_c_per_min`).
+- Quench threshold (`quench_at_percent`).
+
+Only parameters belonging to enabled stages are used for newly generated experiments. Stale parameters for disabled stages in older campaign definitions are ignored during generation.
+
+The RTP setup contains one treatment step. The generated experiment YAML stores its setpoints under `synthesis.post_processing.setpoints.steps[0]`.
+
+### Experiment preparation methods
+
+**Latin hypercube sampling**
+
+Creates a space-filling design by stratifying each varying parameter range. The random seed is recorded in the campaign definition so that the design can be reproduced.
+
+**Linear-range grid**
+
+Assigns evenly spaced levels to each varying parameter. The number of levels per dimension is selected from the requested experiment count, and exactly the requested number of points is selected from the implicit grid. The full Cartesian product is not materialized. This method is deterministic and does not use the random seed.
+
+If all active parameters are fixed, the application generates one unique experiment, even if a larger experiment count was requested. The generation manifest records the requested and actual counts.
+
+## Naming and orchestration compatibility
+
+The naming scheme deliberately separates **stable machine identifiers** from **human-readable descriptive names**.
+
+### Stable identifiers — do not change
+
+The following identifiers and paths are part of the file-system contract used by downstream orchestration and instrument agents:
+
+- Campaign ID, for example `CMP_Cu-Zn-S_SULF_20261225T084500Z`, remains the database/API identity. New IDs are derived from the immutable descriptive campaign name; existing IDs are never rewritten.
+- Experiment ID, for example `EXP_0001`, remains the stable orchestration/task identity.
+- Experiment setup filename remains `experiment_setup.yaml`.
+
+New campaign folders and experiment folders use descriptive names. The stable IDs remain in the YAML and generation manifest. Orchestration must resolve experiment IDs to directories through `experiments/generation_manifest.yaml`; it must not assume that an experiment directory is named `EXP_xxxx`.
+
+### Descriptive campaign name
+
+The campaign name is generated from the selected target elements, process code, and campaign creation time:
 
 ```text
-CAMPAIGN_ID/
+<ELEMENTS>_<PROCESS>_<UTC_TIMESTAMP>
+```
+
+Example:
+
+```text
+Cu-Zn-S_SULF_20261225T084500Z
+```
+
+The selected target elements retain their selection order. Sulfur (`S`) and oxygen (`O`) are appended to the descriptive material token when sulfurization or oxidation is selected and the element is not already present. Process codes are:
+
+| Process | Code |
+|---|---|
+| Sulfurization | `SULF` |
+| Oxidation | `OX` |
+| Annealing | `ANN` |
+| Sulfurization + Oxidation | `SULF-OX` |
+| No post-processing | `ASDEP` |
+
+The UTC creation timestamp is persisted in the campaign YAML and reused when the campaign is reopened or edited. The campaign ID is a readable `CMP_<campaign-name>` identifier. A campaign folder name is fixed at creation; editing the campaign does not rename its folder or change its descriptive campaign identity. Existing campaigns continue using the storage path already recorded in the database.
+
+### Descriptive experiment name
+
+Each generated experiment YAML contains an additional `experiment_name` field. Its format is:
+
+```text
+<ELEMENTS>_<PROCESS>_<PARAMETER1><VALUE1>_<PARAMETER2><VALUE2>_<SEQUENCE>
+```
+
+For example:
+
+```text
+Cu-Zn-S_SULF_t30m_P5mT_001
+```
+
+The application ranks genuinely varying scientific numeric parameters using their normalized range:
+
+```text
+(maximum - minimum) / max(abs(minimum), abs(maximum))
+```
+
+The two parameters with the largest normalized ranges are included in the descriptive name. Fixed parameters, metadata, booleans, and internal identifiers are excluded. If only one scientific parameter varies, only that parameter is included. If none vary, the name contains the material token, process code, and sequence number.
+
+Parameter abbreviations include `T` (temperature), `t` (duration), `D` (deposition thickness / AD), `P` (sputtering pressure), and `X<Element>` (stoichiometry coefficient). Values are formatted compactly for use in names. The `D...nm` label is a descriptive naming convention; it does not convert or change the stored `thickness_AD` value or its units. Experiment YAML is written without YAML anchors/aliases, so repeated dictionaries are serialized independently.
+
+The final three-digit sequence component keeps descriptive names unique when rounded parameter values coincide. The complete parameter ranking is saved in the generation manifest and campaign naming metadata.
+
+**Important:** `experiment_name` is both the descriptive name and the new experiment-directory name. It does not replace `experiment_id`. Orchestration should continue using the stable `experiment_id` as its identity and resolve its folder using the manifest mapping.
+
+## Generated files
+
+A campaign storage directory has the following general structure:
+
+```text
+<ELEMENTS>_<PROCESS>_<UTC_TIMESTAMP>/
   campaign_master.yaml
-  experiment_setup.yaml              # compatibility copy of latest master
-  versions/v001/experiment_setup.yaml
+  experiment_setup.yaml
+  versions/
+    v001/
+      experiment_setup.yaml
   experiments/
     generation_manifest.yaml
-    EXP_0001/experiment_setup.yaml
-    EXP_0002/experiment_setup.yaml
+    <descriptive-experiment-name>/
+      experiment_setup.yaml
+    <descriptive-experiment-name>/
+      experiment_setup.yaml
   analysis/
     parameter_variations.csv
-    plots/*.png
+    plots/
+      <parameter>.html
+      experiment_space.html
+      parallel_coordinates.html
   calphad/
     request.yaml
     status.json
-    result.json                      # written by configured CALPHAD adapter
+    result.json
 ```
 
-The generated coefficients are preserved as relative stoichiometric ratios and are
-not automatically normalized. This avoids silently changing user-defined ratios.
+- `campaign_master.yaml` is the current campaign definition used for experiment generation.
+- `experiment_setup.yaml` at the campaign root is the compatibility copy of the latest campaign definition.
+- `versions/` stores saved campaign-definition versions.
+- Each `experiments/<experiment_name>/experiment_setup.yaml` contains the sampled values, stable `experiment_id`, descriptive `experiment_name`, and descriptive `campaign_name`.
+- `generation_manifest.yaml` maps each stable `experiment_id` to its descriptive name, directory, and setup filename, in addition to generation and parameter-ranking metadata.
+- `analysis/` contains the sampled parameter table and plots. Each sampled numeric parameter has its own plot; an experiment-space plot is also produced when at least two numeric parameters are available.
 
-## CALPHAD limitation
+Do not generate a second experiment set in the same campaign folder without first archiving or removing the previous experiment folders. Generation stops if any experiment directories are already present, including folders from the previous `EXP_xxxx` layout. Existing experiment folders are deliberately not overwritten. Existing campaigns retain the storage path already recorded in the database; only newly created campaigns use descriptive campaign-folder names.
 
-The Campaign Manager writes one idempotent campaign-level CALPHAD request when a
-campaign definition is saved with CALPHAD enabled. To perform actual phase/Gibbs
-energy calculations, configure `CALPHAD_COMMAND` to a solver adapter. See
-`CALPHAD_ADAPTER.md`. The current package does not contain a thermodynamic database,
-solver license, or a solver-specific adapter, so it does not claim to calculate
-Gibbs energies by itself.
+## Characterization options
 
-## Important operational note
+The campaign form can configure the available characterization techniques, including:
 
-Do not generate a second experiment set in the same campaign folder without
-archiving/removing the previous `experiments/EXP_xxxx` folders. Existing experiment
-folders are deliberately not overwritten.
+- Hyperspectral imaging in reflection-only or reflection-and-transmission mode.
+- RGB imaging in transmission mode.
+- Sheet-resistance measurement.
+- XRD, Raman, SEM/EDS, optical profilometry, and the Thorlabs camera.
 
-## Experiment preparation methods
+The selected characterization configuration is copied into each generated experiment setup.
 
-- **Latin hypercube sampling**: space-filling stratified sampling across the selected varying parameters.
-- **Linear range grid**: each varying parameter is assigned evenly spaced levels. The number of levels per dimension is chosen from the requested experiment count (`ceil(N ** (1 / D))`, with at least two levels where possible); exactly N grid points are then selected evenly across the implicit Cartesian grid. Fixed parameters are unchanged.
+## CALPHAD integration
 
-The linear grid mode is a deterministic grid design (it does not use the random seed). For high-dimensional designs, the grid may have relatively few levels per parameter because the requested total number of experiments is fixed.
+When CALPHAD is enabled and a campaign definition is saved, the Campaign Manager writes one campaign-level CALPHAD request. It does not run a separate CALPHAD calculation for every experiment.
 
-## Run in the Windows background
+Actual phase or Gibbs-energy calculations require an external solver adapter configured through `CALPHAD_COMMAND`. See [CALPHAD_ADAPTER.md](CALPHAD_ADAPTER.md). This repository does not itself provide a thermodynamic database, solver licence, or solver-specific adapter.
 
-For a hidden background process and automatic startup at Windows sign-in, follow
-[`WINDOWS_BACKGROUND_TUTORIAL.md`](WINDOWS_BACKGROUND_TUTORIAL.md). Use
-`install_windows.bat` once, then configure Task Scheduler to run
-`start_background.ps1`. The app writes logs to `logs/` and can be stopped with
-`stop_background.ps1`.
+## Background execution on Windows
 
-## Preparation-stage controls and single-experiment behaviour
-
-The campaign form now has independent enable controls for the sputtering/deposition stage and the sulfurization/post-processing stage. Sputtering composition limits are shown only when deposition is enabled. Processing temperature, duration, and cooling-rate controls are shown only when post-processing is enabled. Disabled-stage parameters are omitted from newly saved campaign definitions and ignored by experiment generation if they remain in an older definition.
-
-The requested experiment count is used whenever at least one parameter has a genuine varying lower/upper range. If every parameter is fixed, or no preparation-stage parameters are active, the generator creates exactly one experiment folder and one `experiment_setup.yaml`, even if a larger requested count is stored in the campaign master file. The generation manifest records both the requested and actual experiment counts.
-
-
-## Sputtering and single-step RTP setpoints
-
-The campaign YAML remains schema version 2.0. Sputtering and RTP numeric values are
-stored in the existing `experiment_design.parameters` mapping as fixed values or
-lower/upper ranges, so the existing Latin-hypercube and linear-grid samplers handle
-them consistently.
-
-- Sputtering: thickness (AD), pressure (mTorr), rate (%), composition, and the
-  combinatorial-deposition flag.
-- RTP: one treatment step only, with gas pressure (hPa), gas-flow flag, ramp rate,
-  temperature, and duration. Cooling rate, quench threshold, and forced-cooling
-  flag are process-level setpoints.
-- Characterization: hyperspectral imaging retains reflection-only or
-  reflection-and-transmission modes; RGB imaging is added in transmission mode.
-- The existing analysis output is retained. Every sampled numeric parameter gets
-  its own plot under `analysis/plots/`, alongside the sampled experiment-space
-  plot when at least two numeric parameters are present.
-
-The generated experiment YAML places sampled values into
-`synthesis.deposition.setpoints` and
-`synthesis.post_processing.setpoints.steps[0]`. No retry counters or runtime
-execution fields are added to the campaign definition.
-
+See [WINDOWS_BACKGROUND_TUTORIAL.md](WINDOWS_BACKGROUND_TUTORIAL.md). The documented setup uses `install_windows.bat` and Windows Task Scheduler to run `start_background.ps1`. Logs are written to `logs/`; use `stop_background.ps1` to stop the background process.
 
 ## Tests
 
-Install the development dependencies and run the regression tests:
+Install development dependencies and run the regression suite:
 
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover campaign form serialization to schema version 2.0 and experiment
-generation, including the single-step RTP setpoint structure. Runtime databases,
-session secrets, logs, Python bytecode, and generated test campaigns are local
-files and are excluded from version control.
-
-
-## Automatic naming
-
-Campaign names are generated as `ELEMENTS_PROCESS_UTC-TIMESTAMP`, for example
-`Cu-Zn-S_SULF_20261225T084500Z`. The selected target elements retain the
-periodic-table selection order; sulfur (`S`) and oxygen (`O`) are appended to
-the descriptive material token for sulfurization and oxidation, respectively.
-The creation timestamp is persisted in the campaign YAML and reused when the
-campaign is reopened or edited. Supported process labels include `SULF`, `OX`,
-`SULF-OX`, `ANN`, and `ASDEP`.
-
-Experiment names follow `ELEMENTS_PROCESS_PARAMETER1VALUE1_PARAMETER2VALUE2_NUMBER`,
-for example `Cu-Zn-S_SULF_t30m_P5mT_001`. After sampling, the Campaign Manager
-ranks varying scientific numerical parameters using the normalized range
-`(maximum - minimum) / max(abs(minimum), abs(maximum))`. The two highest-ranked
-parameters are included in each name, in descending order, using concise
-abbreviations and units (for example `T600C`, `t30m`, `D100nm`, `P5mT`).
-Fixed parameters, metadata, booleans and identifiers are excluded. If only one
-parameter varies, only that parameter is included; if none vary, the name
-contains only the material, process and sequence number. A three-digit sequence
-number preserves uniqueness when rounded parameter values coincide.
-
-The complete parameter ranking is stored in the generation manifest and
-campaign naming metadata. Descriptive names are stored separately in each
-experiment YAML; stable `EXP_xxxx` IDs, folder names and instrument communication
-filenames are unchanged. Existing analysis plots are retained; no additional
-plots are introduced by the naming feature.
-
-
-## Campaign form fields and deposition loading
-
-The campaign identifier is generated internally and retained as the stable campaign
-ID; it is not a researcher-entered name. The human-readable campaign and experiment
-names are generated automatically. The form therefore asks the researcher only for
-the researcher/group name and scientific objective in the campaign-information
-section.
-
-Areal density / deposition thickness is configured once in the deposition
-parameter controls. It can either be varied between lower and upper limits or
-kept constant. The separate optional areal-density field has been removed to avoid
-two competing inputs for the same sample-loading quantity.
+Tests cover campaign serialization, experiment generation, naming metadata, and the compatibility requirement that descriptive experiment names do not alter internal experiment IDs, folder names, or setup filenames.

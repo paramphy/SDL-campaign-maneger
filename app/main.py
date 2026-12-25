@@ -83,10 +83,24 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 def campaign_path(cid):
+    """Resolve a legacy campaign directory keyed by its stable campaign ID."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,79}", cid):
         raise ValueError("Invalid campaign ID.")
+    return _storage_child(cid)
+
+
+def campaign_folder_path(name):
+    """Resolve a new campaign directory keyed by its descriptive campaign name."""
+    if not name or len(name) > 180 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
+        raise ValueError("Generated campaign name is not a safe folder name.")
+    if name.endswith((".", " ")):
+        raise ValueError("Campaign folder name cannot end with a dot or space.")
+    return _storage_child(name)
+
+
+def _storage_child(component):
     base = Path(STORAGE).expanduser().resolve()
-    target = (base / cid).resolve()
+    target = (base / component).resolve()
     if base != target and base not in target.parents:
         raise ValueError("Invalid campaign path.")
     return target
@@ -103,8 +117,10 @@ def atomic_write(path: Path, text: str):
         except OSError: pass
         raise
 
-def save_yaml(cid, version, text):
-    folder = campaign_path(cid)
+def save_yaml(cid, version, text, folder=None):
+    # Existing campaigns keep their recorded storage path. New campaigns pass
+    # their descriptive-name folder explicitly.
+    folder = Path(folder) if folder is not None else campaign_path(cid)
     version_file = folder / "versions" / f"v{version:03d}" / "experiment_setup.yaml"
     latest_file = folder / "experiment_setup.yaml"
     if version_file.exists():
@@ -115,7 +131,6 @@ def save_yaml(cid, version, text):
 
 def form_to_config(f):
     cid=f.get("campaign_id","").strip()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,79}",cid): raise ValueError("Campaign ID must be 3–80 characters: letters, numbers, _ or -.")
     allowed_elements=set(OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS] + LANTHANIDES + ACTINIDES)
     elements=[x for x in ORDER if x in f.getlist("elements")]
     elements += [x for x in LANTHANIDES+ACTINIDES if x in f.getlist("elements") and x not in elements]
@@ -171,6 +186,11 @@ def form_to_config(f):
     created_at=normalize_created_at(created_raw or None).isoformat(timespec="seconds").replace("+00:00","Z")
     process=make_process_code(methods, processing_enabled)
     name=(f.get("campaign_name","").strip() if f.get("preserve_campaign_name")=="true" and f.get("campaign_name","").strip() else make_campaign_name(elements, methods, created_at, processing_enabled))
+    # New campaign IDs are readable and derived from the immutable descriptive name.
+    # Existing campaign IDs are retained when editing an existing campaign.
+    cid = cid or f"CMP_{name}"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,179}", cid):
+        raise ValueError("Campaign ID must contain 3–180 letters, numbers, _ or -.")
     if seed is None:
         seed=int(created_at.replace("-","").replace(":","").replace("T","").replace("Z","")[-9:])
     atmos=approved("atmosphere","atmospheres","Sulfur vapour")
@@ -202,8 +222,14 @@ def form_to_config(f):
         return None if x is None or x=="" or x==[] else x
     return prune(cfg)
 
+class ReadableSafeDumper(yaml.SafeDumper):
+    """Write independent YAML values without anchors/aliases."""
+    def ignore_aliases(self, data):
+        return True
+
+
 def yaml_text(cfg):
-    return yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True)
+    return yaml.dump(cfg, Dumper=ReadableSafeDumper, sort_keys=False, allow_unicode=True)
 
 def render(request, name, status_code=200, **ctx):
     return templates.TemplateResponse(
@@ -249,7 +275,7 @@ def dashboard(request: Request):
 def new_page(request: Request):
     if not is_logged(request): return RedirectResponse("/login",303)
     created_at = now()
-    campaign_id = "CMP_" + secrets.token_hex(4)
+    campaign_id = ""
     return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_id=campaign_id,campaign_created_at=created_at,preserve_campaign_name=False,
                   options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
 
@@ -289,7 +315,10 @@ async def create(request: Request):
                 raise ValueError("Campaign ID already exists. Choose a unique ID.")
             if c.execute("SELECT 1 FROM campaigns WHERE campaign_name=?",(name,)).fetchone():
                 raise ValueError("A campaign with this generated name already exists. Reload the form to obtain a new UTC timestamp.")
-        text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=cfg["campaign"]["created_at"]
+        folder = campaign_folder_path(name)
+        if folder.exists():
+            raise ValueError("A campaign folder with this descriptive name already exists. Reload the form to obtain a new timestamp.")
+        text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text,folder=folder); atomic_write(folder / "campaign_master.yaml", text); timestamp=cfg["campaign"]["created_at"]
         if cfg.get("computational",{}).get("calphad",{}).get("enabled"): create_calphad_request(cfg, folder)
         with db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)",
@@ -342,12 +371,16 @@ async def edit(request: Request,cid:str):
     try:
         cfg=form_to_config(f)
         if cfg["campaign"]["id"] != cid: raise ValueError("Campaign ID cannot be changed.")
+        # A campaign's storage directory is its creation-time identity. Keep
+        # its descriptive name stable on edits so DB metadata and storage_path
+        # cannot drift apart or invalidate orchestration references.
+        cfg["campaign"]["name"] = campaign["campaign_name"]
         with db() as c:
             duplicate=c.execute("SELECT 1 FROM campaigns WHERE campaign_name=? AND campaign_id<>?",(cfg["campaign"]["name"],cid)).fetchone()
         if duplicate: raise ValueError("Another campaign already uses this generated name. Keep the current campaign name or use a distinct material/process combination.")
         with db() as c:
             current=c.execute("SELECT latest_version FROM campaigns WHERE campaign_id=?",(cid,)).fetchone()["latest_version"]
-        version=int(current)+1; text=yaml_text(cfg); folder,vf=save_yaml(cid,version,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()
+        version=int(current)+1; text=yaml_text(cfg); folder,vf=save_yaml(cid,version,text,folder=Path(campaign["storage_path"])); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()
         if cfg.get("computational",{}).get("calphad",{}).get("enabled"): create_calphad_request(cfg, folder)
         with db() as c:
             cur=c.execute("UPDATE campaigns SET campaign_name=?,updated_at=?,latest_version=? WHERE campaign_id=? AND latest_version=?",

@@ -2,7 +2,6 @@
 {% set d = data if data is defined and data else {} %}{% set camp=d.get('campaign',{}) %}{% set mats=d.get('materials',{}) %}{% set comp=d.get('computational',{}) %}{% set synth=d.get('synthesis',{}) %}{% set dep=synth.get('deposition',{}) %}{% set proc=synth.get('post_processing',{}) %}
 {% set selected = selected or mats.get('elements',[]) %}
 {% set stoich = mats.get('stoichiometry',{}) %}{% set design = d.get('experiment_design',{}) %}{% set params = design.get('parameters',{}) %}
-{% set density = mats.get('areal_density',{}) or {} %}
 {% set chars_list = d.get('characterization',[]) %}
 {% set legacy_chars = chars_list|map(attribute='technique')|list %}
 {% set hs = namespace(enabled=false, mode='reflection_and_transmission') %}

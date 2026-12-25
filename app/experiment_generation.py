@@ -289,14 +289,18 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                 key: key.removeprefix("stoichiometry_")
                 for key in varied_stoichiometry
             }
+            composition_plot = fractions.copy()
+            composition_plot["experiment_id"] = frame["experiment_id"]
+            for key in varied_stoichiometry:
+                composition_plot[f"{element_labels[key]} coefficient"] = frame[key]
             if len(varied_stoichiometry) == 2:
                 first, second = varied_stoichiometry
                 fig = px.scatter(
-                    fractions,
+                    composition_plot,
                     x=first,
                     y=second,
-                    hover_data={key: frame[key] for key in varied_stoichiometry},
-                    hover_name=frame["experiment_id"],
+                    hover_data=[f"{element_labels[key]} coefficient" for key in varied_stoichiometry],
+                    hover_name="experiment_id",
                     labels={
                         first: f"{element_labels[first]} atomic fraction",
                         second: f"{element_labels[second]} atomic fraction",
@@ -308,10 +312,10 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             elif len(varied_stoichiometry) == 3:
                 a, b, c = varied_stoichiometry
                 fig = px.scatter_ternary(
-                    fractions,
+                    composition_plot,
                     a=a, b=b, c=c,
-                    hover_name=frame["experiment_id"],
-                    hover_data={key: frame[key] for key in varied_stoichiometry},
+                    hover_name="experiment_id",
+                    hover_data=[f"{element_labels[key]} coefficient" for key in varied_stoichiometry],
                     labels={key: element_labels[key] for key in varied_stoichiometry},
                     title="Ternary composition space",
                 )
@@ -329,7 +333,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                 fig = px.scatter_3d(
                     x=x, y=y, z=z,
                     color=fractions[d],
-                    hover_name=frame["experiment_id"],
+                    hover_name=composition_plot["experiment_id"],
                     hover_data={
                         element_labels[a]: fractions[a],
                         element_labels[b]: fractions[b],

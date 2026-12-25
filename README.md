@@ -133,10 +133,19 @@ The creation timestamp is persisted in the campaign YAML and reused when the
 campaign is reopened or edited. Supported process labels include `SULF`, `OX`,
 `SULF-OX`, `ANN`, and `ASDEP`.
 
-After sampling, the Campaign Manager ranks varying numerical scientific
-parameters by normalized relative range and uses the two highest-ranked values
-in each descriptive experiment name. The complete ranking is stored in the
-generation manifest and campaign naming metadata. Descriptive names are stored
-separately in each experiment YAML; stable `EXP_xxxx` IDs and folder names are
-unchanged. The deposition parameter is currently defined as `thickness_AD`,
-so names retain the `AD` unit marker rather than assuming nanometres.
+Experiment names follow `ELEMENTS_PROCESS_PARAMETER1VALUE1_PARAMETER2VALUE2_NUMBER`,
+for example `Cu-Zn-S_SULF_t30m_P5mT_001`. After sampling, the Campaign Manager
+ranks varying scientific numerical parameters using the normalized range
+`(maximum - minimum) / max(abs(minimum), abs(maximum))`. The two highest-ranked
+parameters are included in each name, in descending order, using concise
+abbreviations and units (for example `T600C`, `t30m`, `D100nm`, `P5mT`).
+Fixed parameters, metadata, booleans and identifiers are excluded. If only one
+parameter varies, only that parameter is included; if none vary, the name
+contains only the material, process and sequence number. A three-digit sequence
+number preserves uniqueness when rounded parameter values coincide.
+
+The complete parameter ranking is stored in the generation manifest and
+campaign naming metadata. Descriptive names are stored separately in each
+experiment YAML; stable `EXP_xxxx` IDs, folder names and instrument communication
+filenames are unchanged. Existing analysis plots are retained; no additional
+plots are introduced by the naming feature.

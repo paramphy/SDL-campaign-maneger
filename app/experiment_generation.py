@@ -158,6 +158,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         exp = {
             "schema_version": "2.0",
             "campaign_id": master["campaign"]["id"],
+            "campaign_name": master.get("campaign", {}).get("name"),
             "experiment_id": f"EXP_{i+1:04d}",
             "generated_at": _utc(),
             "materials": {"elements": elements, "stoichiometry": composition,
@@ -167,10 +168,6 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             "characterization": master.get("characterization", []),
             "campaign_definition": "../campaign_master.yaml",
         }
-        folder = exp_root / exp["experiment_id"]
-        folder.mkdir(parents=True, exist_ok=False)
-        (folder / "experiment_setup.yaml").write_text(
-            yaml.safe_dump(exp, sort_keys=False, allow_unicode=True), encoding="utf-8")
         row = {"experiment_id": exp["experiment_id"], **values,
                "post_processing_method": post["method"] or ""}
         rows.append(row)
@@ -180,15 +177,30 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         from app.naming import process_code
         process = process_code(methods, bool(proc.get("enabled", False)))
     experiment_names, parameter_ranking = build_experiment_names(elements, process, rows)
+    experiment_mapping = []
     for index, (row, descriptive_name) in enumerate(zip(rows, experiment_names), start=1):
+        # The descriptive name is the directory name; the stable EXP_xxxx ID
+        # remains in YAML and in the manifest for orchestration/task identity.
+        if not descriptive_name or len(descriptive_name) > 180 or not all(
+            char.isalnum() or char in "-_." for char in descriptive_name
+        ) or descriptive_name.endswith((".", " ")):
+            raise ValueError(f"Generated experiment name is not a safe folder name: {descriptive_name!r}")
+        experiment_dir = exp_root / descriptive_name
+        experiment_dir.mkdir(parents=True, exist_ok=False)
         row["experiment_name"] = descriptive_name
-        experiment_file = exp_root / f"EXP_{index:04d}" / "experiment_setup.yaml"
-        experiment_data = yaml.safe_load(experiment_file.read_text(encoding="utf-8"))
-        experiment_data["experiment_name"] = descriptive_name
+        experiment["experiment_name"] = descriptive_name
+        experiment["campaign_name"] = master.get("campaign", {}).get("name")
+        experiment_file = experiment_dir / "experiment_setup.yaml"
         experiment_file.write_text(
-            yaml.safe_dump(experiment_data, sort_keys=False, allow_unicode=True),
+            yaml.safe_dump(experiment, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
         )
+        experiment_mapping.append({
+            "experiment_id": row["experiment_id"],
+            "experiment_name": descriptive_name,
+            "directory": descriptive_name,
+            "setup_file": "experiment_setup.yaml",
+        })
 
     # Save machine-readable design table.
     import csv
@@ -248,7 +260,10 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         fig.savefig(plots / "parallel_coordinates.png", dpi=180)
         plt.close(fig)
 
-    manifest = {"campaign_id": master["campaign"]["id"], "number_of_experiments": n_samples,
+    manifest = {"campaign_id": master["campaign"]["id"],
+                "campaign_name": master.get("campaign", {}).get("name"),
+                "number_of_experiments": n_samples,
+                "experiments": experiment_mapping,
                 "requested_number_of_experiments": requested_samples,
                 "generation_note": ("No varying parameters were defined; generated one unique experiment." if not varied else None),
                 "sampling_method": sampling_method, "seed": seed,

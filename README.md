@@ -12,7 +12,7 @@ The Campaign Manager is a preparation and configuration tool. It does not direct
 - Supports fixed values and lower/upper ranges for scientific parameters.
 - Generates experiment designs using Latin hypercube sampling or a linear-range grid.
 - Writes one YAML setup file for each generated experiment.
-- Produces a CSV table and parameter plots describing the generated design.
+- Produces a CSV table and interactive Plotly HTML plots describing the generated design.
 - Stores campaign versions and keeps campaign metadata in the application database.
 - Can write a campaign-level CALPHAD request for an externally configured solver adapter.
 
@@ -45,7 +45,7 @@ For a hidden background process and automatic startup at Windows sign-in, see [W
 7. Select the required characterization techniques and save the campaign.
 8. Generate the experiment set from the campaign detail page.
 
-The form has one deposition thickness / areal-density control, represented internally by the `thickness_AD` parameter. It can be fixed or varied like the other numeric deposition parameters. There is no second, competing areal-density input.
+The form has one deposition-thickness control, represented internally by the `thickness_AD` parameter. It can be fixed or varied like the other numeric deposition parameters. The unused `materials.areal_density` field is not copied into generated experiment YAML.
 
 ### Deposition and post-processing
 
@@ -90,7 +90,7 @@ The naming scheme deliberately separates **stable machine identifiers** from **h
 
 The following identifiers and paths are part of the file-system contract used by downstream orchestration and instrument agents:
 
-- Campaign ID, for example `CMP_a1b2c3d4`, remains the database/API identity.
+- Campaign ID, for example `CMP_Cu-Zn-S_SULF_20261225T084500Z`, remains the database/API identity. New IDs are derived from the immutable descriptive campaign name; existing IDs are never rewritten.
 - Experiment ID, for example `EXP_0001`, remains the stable orchestration/task identity.
 - Experiment setup filename remains `experiment_setup.yaml`.
 
@@ -120,7 +120,7 @@ The selected target elements retain their selection order. Sulfur (`S`) and oxyg
 | Sulfurization + Oxidation | `SULF-OX` |
 | No post-processing | `ASDEP` |
 
-The UTC creation timestamp is persisted in the campaign YAML and reused when the campaign is reopened or edited. The campaign ID remains a separate internal identifier. A campaign folder name is fixed at creation; editing the campaign does not rename its folder or change its descriptive campaign identity. Existing campaigns continue using the storage path already recorded in the database.
+The UTC creation timestamp is persisted in the campaign YAML and reused when the campaign is reopened or edited. The campaign ID is a readable `CMP_<campaign-name>` identifier. A campaign folder name is fixed at creation; editing the campaign does not rename its folder or change its descriptive campaign identity. Existing campaigns continue using the storage path already recorded in the database.
 
 ### Descriptive experiment name
 
@@ -144,7 +144,7 @@ The application ranks genuinely varying scientific numeric parameters using thei
 
 The two parameters with the largest normalized ranges are included in the descriptive name. Fixed parameters, metadata, booleans, and internal identifiers are excluded. If only one scientific parameter varies, only that parameter is included. If none vary, the name contains the material token, process code, and sequence number.
 
-Parameter abbreviations include `T` (temperature), `t` (duration), `D` (deposition thickness / AD), `P` (sputtering pressure), and `X<Element>` (stoichiometry coefficient). Values are formatted compactly for use in names. The `D...nm` label is a descriptive naming convention; it does not convert or change the stored `thickness_AD` value or its units.
+Parameter abbreviations include `T` (temperature), `t` (duration), `D` (deposition thickness / AD), `P` (sputtering pressure), and `X<Element>` (stoichiometry coefficient). Values are formatted compactly for use in names. The `D...nm` label is a descriptive naming convention; it does not convert or change the stored `thickness_AD` value or its units. Experiment YAML is written without YAML anchors/aliases, so repeated dictionaries are serialized independently.
 
 The final three-digit sequence component keeps descriptive names unique when rounded parameter values coincide. The complete parameter ranking is saved in the generation manifest and campaign naming metadata.
 
@@ -170,8 +170,9 @@ A campaign storage directory has the following general structure:
   analysis/
     parameter_variations.csv
     plots/
-      <parameter>.png
-      experiment_space.png
+      <parameter>.html
+      experiment_space.html
+      parallel_coordinates.html
   calphad/
     request.yaml
     status.json

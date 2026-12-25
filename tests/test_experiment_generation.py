@@ -7,7 +7,7 @@ from app.experiment_generation import generate_experiments
 
 def test_generation_uses_descriptive_directories_and_preserves_stable_ids(tmp_path: Path):
     master = {
-        "campaign": {"id": "test-campaign", "process_code": "SULF"},
+        "campaign": {"id": "test-campaign", "name": "Cu_SULF_20261225T084500Z", "process_code": "SULF"},
         "materials": {"elements": ["Cu"]},
         "experiment_design": {
             "sampling_method": "latin_hypercube",
@@ -44,7 +44,7 @@ def test_generation_uses_descriptive_directories_and_preserves_stable_ids(tmp_pa
         assert data["experiment_id"] == f"EXP_{index:04d}"
         assert data["experiment_name"] == descriptive_name
         assert data["campaign_id"] == "test-campaign"
-        assert data["campaign_name"] is None
+        assert data["campaign_name"] == "Cu_SULF_20261225T084500Z"
         assert descriptive_name.endswith(f"_{index:03d}")
         mapping = manifest["experiments"][index - 1]
         assert mapping["experiment_id"] == f"EXP_{index:04d}"

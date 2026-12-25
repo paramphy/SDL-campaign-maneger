@@ -120,7 +120,7 @@ The selected target elements retain their selection order. Sulfur (`S`) and oxyg
 | Sulfurization + Oxidation | `SULF-OX` |
 | No post-processing | `ASDEP` |
 
-The UTC creation timestamp is persisted in the campaign YAML and reused when the campaign is reopened or edited. The campaign ID remains a separate internal identifier.
+The UTC creation timestamp is persisted in the campaign YAML and reused when the campaign is reopened or edited. The campaign ID remains a separate internal identifier. A campaign folder name is fixed at creation; editing the campaign does not rename its folder or change its descriptive campaign identity. Existing campaigns continue using the storage path already recorded in the database.
 
 ### Descriptive experiment name
 
@@ -185,7 +185,7 @@ A campaign storage directory has the following general structure:
 - `generation_manifest.yaml` maps each stable `experiment_id` to its descriptive name, directory, and setup filename, in addition to generation and parameter-ranking metadata.
 - `analysis/` contains the sampled parameter table and plots. Each sampled numeric parameter has its own plot; an experiment-space plot is also produced when at least two numeric parameters are available.
 
-Do not generate a second experiment set in the same campaign folder without first archiving or removing the previous descriptive experiment folders. Existing experiment folders are deliberately not overwritten. Existing campaigns retain the storage path already recorded in the database; only newly created campaigns use descriptive campaign-folder names.
+Do not generate a second experiment set in the same campaign folder without first archiving or removing the previous experiment folders. Generation stops if any experiment directories are already present, including folders from the previous `EXP_xxxx` layout. Existing experiment folders are deliberately not overwritten. Existing campaigns retain the storage path already recorded in the database; only newly created campaigns use descriptive campaign-folder names.
 
 ## Characterization options
 

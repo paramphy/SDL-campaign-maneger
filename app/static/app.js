@@ -82,5 +82,34 @@ document.addEventListener("DOMContentLoaded", () => {
   filters.forEach(b=>b.addEventListener("click",()=>{activeCategory=b.dataset.filter||"all";filters.forEach(x=>x.classList.toggle("active",x===b));applyFilters();}));
   document.querySelector('input[name="processing_enabled"]')?.addEventListener("change",renderProcessParameters);
   document.querySelector('input[name="deposition_enabled"]')?.addEventListener("change",renderSelected);
+  const campaignForm = document.getElementById("campaign-form");
+  const previewStatus = document.getElementById("naming-preview-status");
+  const previewRanking = document.getElementById("naming-preview-ranking");
+  const previewNames = document.getElementById("naming-preview-names");
+  const previewList = document.getElementById("naming-preview-list");
+  const campaignNamePreview = document.getElementById("campaign-name-preview");
+  let previewTimer = null;
+  async function updateNamingPreview() {
+    if (!campaignForm || !previewStatus) return;
+    previewStatus.textContent = "Updating preview…";
+    try {
+      const response = await fetch("/campaigns/preview-naming", { method: "POST", body: new FormData(campaignForm), credentials: "same-origin" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Complete the required campaign fields.");
+      campaignNamePreview.value = data.campaign_name;
+      previewStatus.textContent = data.number_of_experiments + " experiment(s) · process " + data.process_code + " · created " + data.created_at;
+      previewRanking.replaceChildren();
+      const heading = document.createElement("div"); heading.className = "fw-semibold"; heading.textContent = "Automatic parameter ranking"; previewRanking.append(heading);
+      if (!data.parameter_ranking.length) { const empty = document.createElement("div"); empty.textContent = "No numerical parameter varies; sequence numbers distinguish experiments."; previewRanking.append(empty); }
+      else data.parameter_ranking.forEach(item => { const line = document.createElement("div"); line.textContent = item.rank + ". " + item.label + " — " + (item.relative_spread * 100).toFixed(1) + "% relative spread"; previewRanking.append(line); });
+      previewList.replaceChildren();
+      data.experiment_names.forEach(name => { const item = document.createElement("li"); item.textContent = name; previewList.append(item); });
+      previewNames.hidden = false;
+    } catch (error) { previewStatus.textContent = error.message; previewRanking.replaceChildren(); previewList.replaceChildren(); previewNames.hidden = true; }
+  }
+  function scheduleNamingPreview() { if (!campaignForm) return; clearTimeout(previewTimer); previewTimer = setTimeout(updateNamingPreview, 700); }
+  campaignForm?.addEventListener("input", scheduleNamingPreview);
+  campaignForm?.addEventListener("change", scheduleNamingPreview);
+  scheduleNamingPreview();
   renderSelected(); renderProcessParameters(); applyFilters();
 });

@@ -8,7 +8,7 @@ PROCESS_CODES = {"Sulfurization": "SULF", "Oxidation": "OX", "Annealing": "ANN"}
 PARAMETER_FORMATS = {
     "temperature_c": ("T", "C", "RTP temperature"),
     "duration_min": ("t", "m", "RTP duration"),
-    "thickness_AD": ("D", "AD", "Deposition thickness (AD)"),
+    "thickness_AD": ("D", "nm", "Deposition thickness"),
     "pressure_mTorr": ("P", "mT", "Sputtering pressure"),
     "rate_%": ("R", "%", "Deposition rate"),
     "gas_pressure_hPa": ("GP", "hPa", "RTP gas pressure"),
@@ -67,6 +67,7 @@ def _is_scientific_number(key, value):
 
 
 def rank_varying_parameters(rows):
+    """Rank genuinely varying scientific parameters by normalized range."""
     if not rows:
         return []
     keys = list(dict.fromkeys(key for row in rows for key in row))
@@ -102,6 +103,7 @@ def _format_value(value):
 
 
 def build_experiment_names(elements, code, rows):
+    """Use the two most variable parameters, followed by a stable sequence."""
     ranking = rank_varying_parameters(rows)
     selected = ranking[:2]
     names = []

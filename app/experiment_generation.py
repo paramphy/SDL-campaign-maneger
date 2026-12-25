@@ -16,6 +16,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from app.naming import build_experiment_names
+
 
 def _utc():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -173,6 +175,21 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                "post_processing_method": post["method"] or ""}
         rows.append(row)
 
+    process = master.get("campaign", {}).get("process_code")
+    if not process:
+        from app.naming import process_code
+        process = process_code(methods, bool(proc.get("enabled", False)))
+    experiment_names, parameter_ranking = build_experiment_names(elements, process, rows)
+    for index, (row, descriptive_name) in enumerate(zip(rows, experiment_names), start=1):
+        row["experiment_name"] = descriptive_name
+        experiment_file = exp_root / f"EXP_{index:04d}" / "experiment_setup.yaml"
+        experiment_data = yaml.safe_load(experiment_file.read_text(encoding="utf-8"))
+        experiment_data["experiment_name"] = descriptive_name
+        experiment_file.write_text(
+            yaml.safe_dump(experiment_data, sort_keys=False, allow_unicode=True),
+            encoding="utf-8",
+        )
+
     # Save machine-readable design table.
     import csv
     keys = list(dict.fromkeys(k for row in rows for k in row))
@@ -235,7 +252,10 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                 "requested_number_of_experiments": requested_samples,
                 "generation_note": ("No varying parameters were defined; generated one unique experiment." if not varied else None),
                 "sampling_method": sampling_method, "seed": seed,
-                "generated_at": _utc(), "experiment_ids": [r["experiment_id"] for r in rows]}
+                "generated_at": _utc(), "experiment_ids": [r["experiment_id"] for r in rows],
+                "experiment_names": experiment_names,
+                "naming": {"process_code": process, "selected_parameters": parameter_ranking[:2],
+                           "parameter_ranking": parameter_ranking}}
     (out / "experiments" / "generation_manifest.yaml").write_text(
         yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
     return manifest

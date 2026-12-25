@@ -121,3 +121,45 @@ The tests cover campaign form serialization to schema version 2.0 and experiment
 generation, including the single-step RTP setpoint structure. Runtime databases,
 session secrets, logs, Python bytecode, and generated test campaigns are local
 files and are excluded from version control.
+
+
+## Automatic naming
+
+Campaign names are generated as `ELEMENTS_PROCESS_UTC-TIMESTAMP`, for example
+`Cu-Zn-S_SULF_20261225T084500Z`. The selected target elements retain the
+periodic-table selection order; sulfur (`S`) and oxygen (`O`) are appended to
+the descriptive material token for sulfurization and oxidation, respectively.
+The creation timestamp is persisted in the campaign YAML and reused when the
+campaign is reopened or edited. Supported process labels include `SULF`, `OX`,
+`SULF-OX`, `ANN`, and `ASDEP`.
+
+Experiment names follow `ELEMENTS_PROCESS_PARAMETER1VALUE1_PARAMETER2VALUE2_NUMBER`,
+for example `Cu-Zn-S_SULF_t30m_P5mT_001`. After sampling, the Campaign Manager
+ranks varying scientific numerical parameters using the normalized range
+`(maximum - minimum) / max(abs(minimum), abs(maximum))`. The two highest-ranked
+parameters are included in each name, in descending order, using concise
+abbreviations and units (for example `T600C`, `t30m`, `D100nm`, `P5mT`).
+Fixed parameters, metadata, booleans and identifiers are excluded. If only one
+parameter varies, only that parameter is included; if none vary, the name
+contains only the material, process and sequence number. A three-digit sequence
+number preserves uniqueness when rounded parameter values coincide.
+
+The complete parameter ranking is stored in the generation manifest and
+campaign naming metadata. Descriptive names are stored separately in each
+experiment YAML; stable `EXP_xxxx` IDs, folder names and instrument communication
+filenames are unchanged. Existing analysis plots are retained; no additional
+plots are introduced by the naming feature.
+
+
+## Campaign form fields and deposition loading
+
+The campaign identifier is generated internally and retained as the stable campaign
+ID; it is not a researcher-entered name. The human-readable campaign and experiment
+names are generated automatically. The form therefore asks the researcher only for
+the researcher/group name and scientific objective in the campaign-information
+section.
+
+Areal density / deposition thickness is configured once in the deposition
+parameter controls. It can either be varied between lower and upper limits or
+kept constant. The separate optional areal-density field has been removed to avoid
+two competing inputs for the same sample-loading quantity.

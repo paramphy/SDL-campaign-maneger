@@ -83,10 +83,24 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 def campaign_path(cid):
+    """Resolve a legacy campaign directory keyed by its stable campaign ID."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,79}", cid):
         raise ValueError("Invalid campaign ID.")
+    return _storage_child(cid)
+
+
+def campaign_folder_path(name):
+    """Resolve a new campaign directory keyed by its descriptive campaign name."""
+    if not name or len(name) > 180 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
+        raise ValueError("Generated campaign name is not a safe folder name.")
+    if name.endswith((".", " ")):
+        raise ValueError("Campaign folder name cannot end with a dot or space.")
+    return _storage_child(name)
+
+
+def _storage_child(component):
     base = Path(STORAGE).expanduser().resolve()
-    target = (base / cid).resolve()
+    target = (base / component).resolve()
     if base != target and base not in target.parents:
         raise ValueError("Invalid campaign path.")
     return target
@@ -103,8 +117,10 @@ def atomic_write(path: Path, text: str):
         except OSError: pass
         raise
 
-def save_yaml(cid, version, text):
-    folder = campaign_path(cid)
+def save_yaml(cid, version, text, folder=None):
+    # Existing campaigns keep their recorded storage path. New campaigns pass
+    # their descriptive-name folder explicitly.
+    folder = Path(folder) if folder is not None else campaign_path(cid)
     version_file = folder / "versions" / f"v{version:03d}" / "experiment_setup.yaml"
     latest_file = folder / "experiment_setup.yaml"
     if version_file.exists():
@@ -289,7 +305,10 @@ async def create(request: Request):
                 raise ValueError("Campaign ID already exists. Choose a unique ID.")
             if c.execute("SELECT 1 FROM campaigns WHERE campaign_name=?",(name,)).fetchone():
                 raise ValueError("A campaign with this generated name already exists. Reload the form to obtain a new UTC timestamp.")
-        text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=cfg["campaign"]["created_at"]
+        folder = campaign_folder_path(name)
+        if folder.exists():
+            raise ValueError("A campaign folder with this descriptive name already exists. Reload the form to obtain a new timestamp.")
+        text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text,folder=folder); atomic_write(folder / "campaign_master.yaml", text); timestamp=cfg["campaign"]["created_at"]
         if cfg.get("computational",{}).get("calphad",{}).get("enabled"): create_calphad_request(cfg, folder)
         with db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)",
@@ -347,7 +366,7 @@ async def edit(request: Request,cid:str):
         if duplicate: raise ValueError("Another campaign already uses this generated name. Keep the current campaign name or use a distinct material/process combination.")
         with db() as c:
             current=c.execute("SELECT latest_version FROM campaigns WHERE campaign_id=?",(cid,)).fetchone()["latest_version"]
-        version=int(current)+1; text=yaml_text(cfg); folder,vf=save_yaml(cid,version,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()
+        version=int(current)+1; text=yaml_text(cfg); folder,vf=save_yaml(cid,version,text,folder=Path(campaign["storage_path"])); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()
         if cfg.get("computational",{}).get("calphad",{}).get("enabled"): create_calphad_request(cfg, folder)
         with db() as c:
             cur=c.execute("UPDATE campaigns SET campaign_name=?,updated_at=?,latest_version=? WHERE campaign_id=? AND latest_version=?",

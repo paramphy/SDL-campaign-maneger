@@ -288,6 +288,8 @@ async def create(request: Request):
         with db() as c:
             if c.execute("SELECT 1 FROM campaigns WHERE campaign_id=?",(cid,)).fetchone():
                 raise ValueError("Campaign ID already exists. Choose a unique ID.")
+            if c.execute("SELECT 1 FROM campaigns WHERE campaign_name=?",(name,)).fetchone():
+                raise ValueError("A campaign with this generated name already exists. Reload the form to obtain a new UTC timestamp.")
         text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=cfg["campaign"]["created_at"]
         if cfg.get("computational",{}).get("calphad",{}).get("enabled"): create_calphad_request(cfg, folder)
         with db() as c:
@@ -341,6 +343,9 @@ async def edit(request: Request,cid:str):
     try:
         cfg=form_to_config(f)
         if cfg["campaign"]["id"] != cid: raise ValueError("Campaign ID cannot be changed.")
+        with db() as c:
+            duplicate=c.execute("SELECT 1 FROM campaigns WHERE campaign_name=? AND campaign_id<>?",(cfg["campaign"]["name"],cid)).fetchone()
+        if duplicate: raise ValueError("Another campaign already uses this generated name. Refresh the naming timestamp before saving.")
         with db() as c:
             current=c.execute("SELECT latest_version FROM campaigns WHERE campaign_id=?",(cid,)).fetchone()["latest_version"]
         version=int(current)+1; text=yaml_text(cfg); folder,vf=save_yaml(cid,version,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()

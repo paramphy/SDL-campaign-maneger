@@ -131,7 +131,6 @@ def save_yaml(cid, version, text, folder=None):
 
 def form_to_config(f):
     cid=f.get("campaign_id","").strip()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,79}",cid): raise ValueError("Campaign ID must be 3–80 characters: letters, numbers, _ or -.")
     allowed_elements=set(OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS] + LANTHANIDES + ACTINIDES)
     elements=[x for x in ORDER if x in f.getlist("elements")]
     elements += [x for x in LANTHANIDES+ACTINIDES if x in f.getlist("elements") and x not in elements]
@@ -187,6 +186,11 @@ def form_to_config(f):
     created_at=normalize_created_at(created_raw or None).isoformat(timespec="seconds").replace("+00:00","Z")
     process=make_process_code(methods, processing_enabled)
     name=(f.get("campaign_name","").strip() if f.get("preserve_campaign_name")=="true" and f.get("campaign_name","").strip() else make_campaign_name(elements, methods, created_at, processing_enabled))
+    # New campaign IDs are readable and derived from the immutable descriptive name.
+    # Existing campaign IDs are retained when editing an existing campaign.
+    cid = cid or f"CMP_{name}"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,179}", cid):
+        raise ValueError("Campaign ID must contain 3–180 letters, numbers, _ or -.")
     if seed is None:
         seed=int(created_at.replace("-","").replace(":","").replace("T","").replace("Z","")[-9:])
     atmos=approved("atmosphere","atmospheres","Sulfur vapour")
@@ -218,8 +222,14 @@ def form_to_config(f):
         return None if x is None or x=="" or x==[] else x
     return prune(cfg)
 
+class ReadableSafeDumper(yaml.SafeDumper):
+    """Write independent YAML values without anchors/aliases."""
+    def ignore_aliases(self, data):
+        return True
+
+
 def yaml_text(cfg):
-    return yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True)
+    return yaml.dump(cfg, Dumper=ReadableSafeDumper, sort_keys=False, allow_unicode=True)
 
 def render(request, name, status_code=200, **ctx):
     return templates.TemplateResponse(
@@ -265,7 +275,7 @@ def dashboard(request: Request):
 def new_page(request: Request):
     if not is_logged(request): return RedirectResponse("/login",303)
     created_at = now()
-    campaign_id = "CMP_" + secrets.token_hex(4)
+    campaign_id = ""
     return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_id=campaign_id,campaign_created_at=created_at,preserve_campaign_name=False,
                   options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
 

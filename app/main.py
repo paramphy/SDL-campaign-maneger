@@ -183,16 +183,13 @@ def form_to_config(f):
     if checked("sheet_resistance_enabled"): chars.append({"technique":"sheet_resistance","enabled":True,"condition":f.get("sheet_resistance_condition","both")})
     for k in ["xrd", "raman", "sem_eds", "profilometry", "thorlabs_camera"]:
         if checked(k): chars.append({"technique":k,"enabled":True})
-    density=number("areal_density_value","Areal density")
-    density_unit=f.get("areal_density_unit","atoms/cm2")
-    if density_unit not in {"atoms/cm2","mg/cm2"}: raise ValueError("Invalid areal density unit.")
     sampling_method=f.get("sampling_method", "latin_hypercube")
     if sampling_method not in {"latin_hypercube", "linear_grid"}:
         raise ValueError("Select a valid experiment preparation method.")
     cfg={
       "schema_version":"2.0",
       "campaign":{"id":cid,"name":name,"created_at":created_at,"process_code":process,"researcher":txt("researcher"),"objective":txt("objective")},
-      "materials":{"elements":elements,"areal_density":{"value":density,"unit":density_unit} if density else None},
+      "materials":{"elements":elements},
       "experiment_design":{"sampling_method":sampling_method,"number_of_experiments":n,"random_seed":seed,"parameters":params},
       "computational":{"phase_generation":{"enabled":checked("phase_generation_enabled"),"workflow":["Materials Project","MatterSim"]},"calphad":{"enabled":checked("calphad")}},
       "synthesis":{"deposition":{"enabled":deposition_enabled,"method":dep_method if deposition_enabled else None,"substrate":substrate if deposition_enabled else None,"sample_geometry":geometry if deposition_enabled else None,"recipe_reference":txt("deposition_recipe") if deposition_enabled else None,"setpoints":{"combi":checked("deposition_combi")} if deposition_enabled else None},
@@ -251,7 +248,9 @@ def dashboard(request: Request):
 @app.get("/campaigns/new", response_class=HTMLResponse)
 def new_page(request: Request):
     if not is_logged(request): return RedirectResponse("/login",303)
-    return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_created_at=now(),preserve_campaign_name=False,
+    created_at = now()
+    campaign_id = "CMP_" + secrets.token_hex(4)
+    return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_id=campaign_id,campaign_created_at=created_at,preserve_campaign_name=False,
                   options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
 
 @app.post("/campaigns/preview-naming")

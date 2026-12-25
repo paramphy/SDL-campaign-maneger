@@ -50,6 +50,8 @@ def test_relative_spread_ranks_parameters_independent_of_units():
     assert ranked[0]["relative_spread"] == pytest.approx(5 / 6)
     assert ranked[1]["relative_spread"] == pytest.approx(0.8)
     assert "cooling_rate_c_per_min" not in [item["parameter"] for item in ranked]
+    assert ranked[0]["abbreviation"] == "t"
+    assert ranked[1]["abbreviation"] == "P"
 
 
 def test_zero_negative_and_fixed_values_are_safe():
@@ -75,6 +77,19 @@ def test_only_one_or_no_parameter_varies():
     )
     assert no_ranking == []
     assert no_names == ["Cu_ASDEP_001", "Cu_ASDEP_002"]
+
+
+def test_two_most_variable_parameters_define_name_in_rank_order():
+    names, ranking = build_experiment_names(
+        ["Cu", "Zn", "S"], "SULF",
+        [
+            {"duration_min": 10, "pressure_mTorr": 2, "temperature_c": 500},
+            {"duration_min": 60, "pressure_mTorr": 10, "temperature_c": 600},
+        ],
+    )
+    assert [item["parameter"] for item in ranking[:2]] == ["duration_min", "pressure_mTorr"]
+    assert names[0] == "Cu-Zn-S_SULF_t10m_P2mT_001"
+    assert names[1] == "Cu-Zn-S_SULF_t60m_P10mT_002"
 
 
 def test_equal_rounded_values_still_have_unique_sequence_numbers():

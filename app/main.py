@@ -4,13 +4,14 @@ import hashlib, hmac, os, secrets, sqlite3, tempfile, re, math
 
 import yaml
 from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.periodic_table import (ELEMENTS, LANTHANIDES, ACTINIDES, ORDER, element_category, LANTHANIDE_NAMES, ACTINIDE_NAMES, ATOMIC_NUMBERS)
 from app.experiment_generation import generate_experiments, create_calphad_request
+from app.naming import campaign_name as make_campaign_name, process_code as make_process_code, normalize_created_at
 
 BASE = Path(__file__).resolve().parent.parent
 CFG_PATH = BASE / "config" / "app_config.yaml"
@@ -113,9 +114,8 @@ def save_yaml(cid, version, text):
     return folder, version_file
 
 def form_to_config(f):
-    cid=f.get("campaign_id","").strip(); name=f.get("campaign_name","").strip()
+    cid=f.get("campaign_id","").strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{2,79}",cid): raise ValueError("Campaign ID must be 3–80 characters: letters, numbers, _ or -.")
-    if not name: raise ValueError("Campaign name is required.")
     allowed_elements=set(OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS] + LANTHANIDES + ACTINIDES)
     elements=[x for x in ORDER if x in f.getlist("elements")]
     elements += [x for x in LANTHANIDES+ACTINIDES if x in f.getlist("elements") and x not in elements]
@@ -167,6 +167,12 @@ def form_to_config(f):
     seed_raw=f.get("random_seed","").strip(); seed=int(seed_raw) if seed_raw else None
     methods=[m for m in ["Sulfurization","Oxidation","Annealing"] if m.lower() in [x.lower() for x in f.getlist("processing_methods")]]
     if processing_enabled and not methods: raise ValueError("Select at least one post-processing method.")
+    created_raw=f.get("campaign_created_at","").strip()
+    created_at=normalize_created_at(created_raw or None).isoformat(timespec="seconds").replace("+00:00","Z")
+    process=make_process_code(methods, processing_enabled)
+    name=make_campaign_name(elements, methods, created_at, processing_enabled)
+    if seed is None:
+        seed=int(created_at.replace("-","").replace(":","").replace("T","").replace("Z","")[-9:])
     atmos=approved("atmosphere","atmospheres","Sulfur vapour")
     dep_method=approved("deposition_method","deposition_methods","Sputtering")
     substrate=approved("substrate","substrates","Fused silica")
@@ -185,13 +191,14 @@ def form_to_config(f):
         raise ValueError("Select a valid experiment preparation method.")
     cfg={
       "schema_version":"2.0",
-      "campaign":{"id":cid,"name":name,"researcher":txt("researcher"),"objective":txt("objective")},
+      "campaign":{"id":cid,"name":name,"created_at":created_at,"process_code":process,"researcher":txt("researcher"),"objective":txt("objective")},
       "materials":{"elements":elements,"areal_density":{"value":density,"unit":density_unit} if density else None},
       "experiment_design":{"sampling_method":sampling_method,"number_of_experiments":n,"random_seed":seed,"parameters":params},
       "computational":{"phase_generation":{"enabled":checked("phase_generation_enabled"),"workflow":["Materials Project","MatterSim"]},"calphad":{"enabled":checked("calphad")}},
       "synthesis":{"deposition":{"enabled":deposition_enabled,"method":dep_method if deposition_enabled else None,"substrate":substrate if deposition_enabled else None,"sample_geometry":geometry if deposition_enabled else None,"recipe_reference":txt("deposition_recipe") if deposition_enabled else None,"setpoints":{"combi":checked("deposition_combi")} if deposition_enabled else None},
         "post_processing":{"enabled":processing_enabled,"methods":methods if processing_enabled else [],"atmosphere":atmos if processing_enabled else None,"recipe_reference":txt("processing_recipe") if processing_enabled else None,"setpoints":{"flow":checked("rtp_flow"),"forced_cooling":checked("forced_cooling")} if processing_enabled else None}},
-      "characterization":chars}
+      "characterization":chars,
+      "naming":{"campaign_created_at":created_at,"process_code":process,"parameter_ranking":[],"selected_parameters":[]}}
     def prune(x):
         if isinstance(x,dict): return {k:y for k,v in x.items() if (y:=prune(v)) is not None}
         if isinstance(x,list): return [y for v in x if (y:=prune(v)) is not None]
@@ -244,8 +251,34 @@ def dashboard(request: Request):
 @app.get("/campaigns/new", response_class=HTMLResponse)
 def new_page(request: Request):
     if not is_logged(request): return RedirectResponse("/login",303)
-    return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],
+    return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_created_at=now(),
                   options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
+
+@app.post("/campaigns/preview-naming")
+async def preview_campaign_naming(request: Request):
+    """Preview the deterministic generated names without saving a campaign."""
+    login_required(request)
+    form = await request.form()
+    try:
+        cfg = form_to_config(form)
+        with tempfile.TemporaryDirectory(prefix="sdl_naming_preview_") as temporary:
+            manifest = generate_experiments(
+                cfg, Path(temporary),
+                int(cfg["experiment_design"]["number_of_experiments"]),
+                cfg["experiment_design"].get("random_seed"),
+            )
+        return JSONResponse({
+            "campaign_name": cfg["campaign"]["name"],
+            "process_code": cfg["campaign"]["process_code"],
+            "created_at": cfg["campaign"]["created_at"],
+            "experiment_names": manifest.get("experiment_names", []),
+            "parameter_ranking": manifest.get("naming", {}).get("parameter_ranking", []),
+            "selected_parameters": manifest.get("naming", {}).get("selected_parameters", []),
+            "number_of_experiments": manifest["number_of_experiments"],
+        })
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
 
 @app.post("/campaigns/new", response_class=HTMLResponse)
 async def create(request: Request):
@@ -255,7 +288,7 @@ async def create(request: Request):
         with db() as c:
             if c.execute("SELECT 1 FROM campaigns WHERE campaign_id=?",(cid,)).fetchone():
                 raise ValueError("Campaign ID already exists. Choose a unique ID.")
-        text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()
+        text=yaml_text(cfg); folder, vf=save_yaml(cid,1,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=cfg["campaign"]["created_at"]
         if cfg.get("computational",{}).get("calphad",{}).get("enabled"): create_calphad_request(cfg, folder)
         with db() as c:
             c.execute("INSERT INTO campaigns VALUES(?,?,?,?,?,?,?)",
@@ -265,7 +298,7 @@ async def create(request: Request):
         return RedirectResponse(f"/campaigns/{cid}",303)
     except Exception as e:
         return render(request,"campaign_form.html",mode="new",campaign=None,data={},
-          selected=f.getlist("elements"),options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,
+          selected=f.getlist("elements"),campaign_created_at=f.get("campaign_created_at",campaign["created_at"]),options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,
           actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=str(e),form=f)
 
 @app.get("/campaigns/{cid}", response_class=HTMLResponse)
@@ -296,7 +329,7 @@ def edit_page(request: Request,cid:str):
     import yaml as y
     data=y.safe_load((Path(campaign["storage_path"])/"experiment_setup.yaml").read_text(encoding="utf-8")) or {}
     return render(request,"campaign_form.html",mode="edit",campaign=campaign,data=data,
-      selected=data.get("materials",{}).get("elements",[]),options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,
+      selected=data.get("materials",{}).get("elements",[]),campaign_created_at=data.get("campaign",{}).get("created_at",campaign["created_at"]),options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,
       lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
 
 @app.post("/campaigns/{cid}/edit", response_class=HTMLResponse)
@@ -335,6 +368,12 @@ async def generate_campaign_experiments(request: Request, cid: str):
     master=yaml.safe_load(master_path.read_text(encoding="utf-8")) or {}
     try:
         manifest=generate_experiments(master,folder,int(master.get("experiment_design",{}).get("number_of_experiments",0)),master.get("experiment_design",{}).get("random_seed"))
+        master.setdefault("naming", {})["parameter_ranking"] = manifest.get("naming", {}).get("parameter_ranking", [])
+        master["naming"]["selected_parameters"] = manifest.get("naming", {}).get("selected_parameters", [])
+        master["naming"]["process_code"] = manifest.get("naming", {}).get("process_code", master.get("campaign", {}).get("process_code", "ASDEP"))
+        updated_master = yaml_text(master)
+        atomic_write(master_path, updated_master)
+        atomic_write(folder / "experiment_setup.yaml", updated_master)
     except Exception as exc: raise HTTPException(400,str(exc))
     return RedirectResponse(f"/campaigns/{cid}?generated={manifest['number_of_experiments']}",303)
 

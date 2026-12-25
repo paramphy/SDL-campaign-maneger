@@ -5,7 +5,7 @@ import yaml
 from app.experiment_generation import generate_experiments
 
 
-def test_generation_adds_descriptive_names_without_changing_internal_ids_or_paths(tmp_path: Path):
+def test_generation_uses_descriptive_directories_and_preserves_stable_ids(tmp_path: Path):
     master = {
         "campaign": {"id": "test-campaign", "process_code": "SULF"},
         "materials": {"elements": ["Cu"]},
@@ -35,13 +35,20 @@ def test_generation_adds_descriptive_names_without_changing_internal_ids_or_path
     assert [p["rank"] for p in manifest["naming"]["parameter_ranking"]] == [1, 2]
 
     for index in range(1, 4):
-        folder = experiment_root / f"EXP_{index:04d}"
+        descriptive_name = manifest["experiment_names"][index - 1]
+        folder = experiment_root / descriptive_name
         setup = folder / "experiment_setup.yaml"
         assert folder.is_dir()
         assert setup.is_file()
         data = yaml.safe_load(setup.read_text(encoding="utf-8"))
         assert data["experiment_id"] == f"EXP_{index:04d}"
-        assert data["experiment_name"] == manifest["experiment_names"][index - 1]
-        assert data["experiment_name"].endswith(f"_{index:03d}")
-    assert not any(path.name.startswith("Cu_") for path in experiment_root.iterdir())
+        assert data["experiment_name"] == descriptive_name
+        assert data["campaign_id"] == "test-campaign"
+        assert data["campaign_name"] is None
+        assert descriptive_name.endswith(f"_{index:03d}")
+        mapping = manifest["experiments"][index - 1]
+        assert mapping["experiment_id"] == f"EXP_{index:04d}"
+        assert mapping["directory"] == descriptive_name
+        assert mapping["setup_file"] == "experiment_setup.yaml"
+    assert not any(path.name.startswith("EXP_") for path in experiment_root.iterdir())
     assert (experiment_root / "generation_manifest.yaml").is_file()

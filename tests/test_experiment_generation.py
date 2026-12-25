@@ -60,3 +60,42 @@ def test_generation_uses_descriptive_directories_and_preserves_stable_ids(tmp_pa
     assert (plots / "experiment_space.html").is_file()
     assert (plots / "parallel_coordinates.html").is_file()
     assert list(plots.glob("*.html"))
+
+
+def test_generation_creates_composition_plots_for_two_three_and_four_varied_elements(tmp_path: Path):
+    import pytest
+
+    for count, expected_plot in (
+        (2, "stoichiometry_binary.html"),
+        (3, "stoichiometry_ternary.html"),
+        (4, "stoichiometry_quaternary.html"),
+    ):
+        campaign_dir = tmp_path / f"campaign_{count}"
+        elements = ["Cu", "Zn", "Sn", "S"][:count]
+        parameters = {
+            f"stoichiometry_{element}": {
+                "vary": True,
+                "lower": 0.2,
+                "upper": 1.0,
+            }
+            for element in elements
+        }
+        parameters["thickness_AD"] = {"vary": True, "lower": 80.0, "upper": 120.0}
+        master = {
+            "campaign": {"id": f"composition-{count}", "name": f"composition-{count}", "process_code": "SULF"},
+            "materials": {"elements": elements},
+            "experiment_design": {
+                "sampling_method": "latin_hypercube",
+                "parameters": parameters,
+            },
+            "synthesis": {
+                "deposition": {"enabled": True, "setpoints": {"combi": True}},
+                "post_processing": {"enabled": False},
+            },
+            "characterization": [],
+        }
+
+        generate_experiments(master, campaign_dir, n_samples=5, seed=11)
+
+        plots = campaign_dir / "analysis" / "plots"
+        assert (plots / expected_plot).is_file()

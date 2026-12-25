@@ -254,22 +254,107 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         fig.update_layout(template="plotly_white", hovermode="closest")
         fig.write_html(plots / "experiment_space.html", include_plotlyjs="cdn", full_html=True)
 
-        # Normalize each numeric parameter for a readable parallel-coordinates
-        # overview; the original values remain available in hover information.
-        matrix = frame[numeric_keys].astype(float)
-        minima, maxima = matrix.min(), matrix.max()
-        spans = maxima - minima
-        normalized = (matrix - minima).div(spans.where(spans != 0), axis=1).fillna(0.5)
-        normalized.insert(0, "experiment_id", frame["experiment_id"])
+        # Plot the generated setpoints directly, without min-max normalization.
+        # Plotly gives each dimension its own axis range, so values remain in
+        # their original units and can be interpreted as real experimental
+        # setpoints (rather than relative 0–1 coordinates).
+        parameter_space = frame[numeric_keys].astype(float).copy()
+        parameter_space.insert(0, "experiment_id", frame["experiment_id"])
         fig = px.parallel_coordinates(
-            normalized,
+            parameter_space,
             dimensions=numeric_keys,
             color=numeric_keys[0],
             labels={key: key.replace("_", " ") for key in numeric_keys},
             title=f"Parallel coordinates — {len(rows)} experiments",
         )
-        fig.update_layout(template="plotly_white", height=650)
+        fig.update_layout(
+            template="plotly_white",
+            height=650,
+            coloraxis_colorbar_title_text=numeric_keys[0].replace("_", " "),
+        )
         fig.write_html(plots / "parallel_coordinates.html", include_plotlyjs="cdn", full_html=True)
+
+    # Composition-space plots use only stoichiometry coefficients that were
+    # actually varied in the campaign. Convert relative coefficients to atomic
+    # fractions for meaningful binary/ternary/quaternary composition diagrams.
+    varied_stoichiometry = [
+        key for key, _, _ in varied if key.startswith("stoichiometry_")
+    ]
+    if len(varied_stoichiometry) in {2, 3, 4}:
+        composition = frame[varied_stoichiometry].astype(float).copy()
+        totals = composition.sum(axis=1)
+        if (totals > 0).all() and (composition >= 0).all().all():
+            fractions = composition.div(totals, axis=0)
+            element_labels = {
+                key: key.removeprefix("stoichiometry_")
+                for key in varied_stoichiometry
+            }
+            composition_plot = fractions.copy()
+            composition_plot["experiment_id"] = frame["experiment_id"]
+            for key in varied_stoichiometry:
+                composition_plot[f"{element_labels[key]} coefficient"] = frame[key]
+            if len(varied_stoichiometry) == 2:
+                first, second = varied_stoichiometry
+                fig = px.scatter(
+                    composition_plot,
+                    x=first,
+                    y=second,
+                    hover_data=[f"{element_labels[key]} coefficient" for key in varied_stoichiometry],
+                    hover_name="experiment_id",
+                    labels={
+                        first: f"{element_labels[first]} atomic fraction",
+                        second: f"{element_labels[second]} atomic fraction",
+                    },
+                    title="Binary composition space",
+                )
+                fig.update_layout(template="plotly_white", xaxis_range=[0, 1], yaxis_range=[0, 1])
+                fig.write_html(plots / "stoichiometry_binary.html", include_plotlyjs="cdn", full_html=True)
+            elif len(varied_stoichiometry) == 3:
+                a, b, c = varied_stoichiometry
+                fig = px.scatter_ternary(
+                    composition_plot,
+                    a=a, b=b, c=c,
+                    hover_name="experiment_id",
+                    hover_data=[f"{element_labels[key]} coefficient" for key in varied_stoichiometry],
+                    labels={key: element_labels[key] for key in varied_stoichiometry},
+                    title="Ternary composition space",
+                )
+                fig.update_layout(template="plotly_white")
+                fig.write_html(plots / "stoichiometry_ternary.html", include_plotlyjs="cdn", full_html=True)
+            else:
+                # Project four-component fractions into tetrahedral Cartesian
+                # coordinates for an interactive 3D quaternary composition plot.
+                a, b, c, d = varied_stoichiometry
+                root3 = math.sqrt(3.0)
+                root23 = math.sqrt(2.0 / 3.0)
+                x = fractions[b] + 0.5 * fractions[c] + 0.5 * fractions[d]
+                y = (root3 / 2.0) * fractions[c] + (root3 / 6.0) * fractions[d]
+                z = root23 * fractions[d]
+                tetrahedral_plot = pd.DataFrame({
+                    "x": x, "y": y, "z": z,
+                    "experiment_id": composition_plot["experiment_id"],
+                })
+                for key in varied_stoichiometry:
+                    tetrahedral_plot[f"{element_labels[key]} atomic fraction"] = fractions[key]
+                    tetrahedral_plot[f"{element_labels[key]} coefficient"] = frame[key]
+                fig = px.scatter_3d(
+                    tetrahedral_plot,
+                    x="x", y="y", z="z",
+                    color=f"{element_labels[d]} atomic fraction",
+                    hover_name="experiment_id",
+                    hover_data=[
+                        f"{element_labels[key]} atomic fraction"
+                        for key in varied_stoichiometry
+                    ] + [
+                        f"{element_labels[key]} coefficient"
+                        for key in varied_stoichiometry
+                    ],
+                    labels={"x": "Tetrahedral X", "y": "Tetrahedral Y", "z": "Tetrahedral Z",
+                            f"{element_labels[d]} atomic fraction": f"{element_labels[d]} atomic fraction"},
+                    title="Quaternary composition space",
+                )
+                fig.update_layout(template="plotly_white")
+                fig.write_html(plots / "stoichiometry_quaternary.html", include_plotlyjs="cdn", full_html=True)
 
     manifest = {"campaign_id": master["campaign"]["id"],
                 "campaign_name": master.get("campaign", {}).get("name"),

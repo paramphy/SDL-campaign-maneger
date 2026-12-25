@@ -4,14 +4,26 @@
 {% if can_edit %}<div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-semibold">Experiment generation</div><div class="card-body"><p class="mb-2">Generate the configured number of experiments using the selected preparation method. The generator uses the parameter variation/fixed settings in the campaign master file.</p><div class="text-secondary small mb-3">Configured samples: {{ (manifest.number_of_experiments if manifest else 'Not generated') }}</div><form method="post" action="/campaigns/{{ campaign.campaign_id }}/generate-experiments"><button class="btn btn-primary">Generate experiments</button></form></div></div>
 <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-semibold">Campaign-level CALPHAD</div><div class="card-body"><p>One CALPHAD request is associated with the campaign definition, not individual experiment files.</p>{% if calphad_status %}<p class="mb-1"><strong>Status:</strong> {{ calphad_status.status }}</p><div class="small text-secondary">{{ calphad_status.message }}</div>{% else %}<div class="text-secondary small">CALPHAD is not enabled or no request has been created.</div>{% endif %}</div></div>{% endif %}
 {% if manifest %}<div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-semibold">Experimental space</div><div class="card-body"><p>{{ manifest.number_of_experiments }} experiments · {{ manifest.sampling_method }} sampling</p>
-{% if manifest.experiment_names %}<div class="mb-3"><strong>Experiment naming</strong><div class="small text-secondary">Process: {{ manifest.naming.process_code }} · selected parameters: {% for item in manifest.naming.selected_parameters %}{{ item.label }} ({{ "%.1f"|format(item.relative_spread * 100) }}%){% if not loop.last %}, {% endif %}{% else %}none; sequence numbers only{% endfor %}</div><details class="mt-2"><summary class="small">View generated experiment names</summary><ol class="small mt-2">{% for name in manifest.experiment_names %}<li>{{ name }}</li>{% endfor %}</ol></details></div>{% endif %}<p class="small text-secondary">Each line represents one experiment. Each vertical axis is a parameter, scaled from its minimum to maximum value in this campaign.</p><div class="mb-3">
+{% if manifest.experiment_names %}<div class="mb-3"><strong>Experiment naming</strong><div class="small text-secondary">Process: {{ manifest.naming.process_code }} · selected parameters: {% for item in manifest.naming.selected_parameters %}{{ item.label }} ({{ "%.1f"|format(item.relative_spread * 100) }}%){% if not loop.last %}, {% endif %}{% else %}none; sequence numbers only{% endfor %}</div><details class="mt-2"><summary class="small">View generated experiment names</summary><ol class="small mt-2">{% for name in manifest.experiment_names %}<li>{{ name }}</li>{% endfor %}</ol></details></div>{% endif %}<p class="small text-secondary">Each line represents one experiment. Every vertical axis shows the parameter's actual generated values in its original units; axes use independent scales.</p><div class="mb-3">
 {% for plot_file, plot_title in [('parallel_coordinates.html', 'Parallel coordinates'), ('experiment_space.html', 'Sampled experiment space')] %}
+  {% if plot_file in plot_files|map(attribute='filename')|list %}
   <div class="mb-3">
     <div class="fw-semibold small mb-2">{{ plot_title }}</div>
     <iframe title="{{ plot_title }}" src="/campaigns/{{ campaign.campaign_id }}/plots/{{ plot_file }}" class="w-100 border rounded" style="height:620px" loading="lazy"></iframe>
     <a class="small" href="/campaigns/{{ campaign.campaign_id }}/plots/{{ plot_file }}" target="_blank" rel="noopener">Open interactive plot in a new tab</a>
   </div>
+  {% endif %}
 {% endfor %}
-<div class="small text-secondary">Individual parameter plots are also available in the campaign analysis/plots folder.</div>
+{% if plot_files %}
+<div class="mt-4">
+  <strong>All generated plots</strong>
+  <p class="small text-secondary mb-2">Open any generated parameter or composition plot in a separate tab.</p>
+  <ul class="list-unstyled mb-0">
+    {% for plot in plot_files %}
+    <li class="mb-1"><a href="/campaigns/{{ campaign.campaign_id }}/plots/{{ plot.filename }}" target="_blank" rel="noopener">{{ plot.title }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 </div><a href="/campaigns/{{ campaign.campaign_id }}/download" class="btn btn-outline-secondary btn-sm mt-3">Download campaign master</a></div></div>{% endif %}
 <div class="row g-4"><div class="col-lg-8"><div class="card border-0 shadow-sm"><div class="card-header bg-white"><strong>Campaign master YAML</strong></div><div class="card-body"><pre class="yaml-preview">{{ yaml_text }}</pre></div></div></div><div class="col-lg-4"><div class="card border-0 shadow-sm"><div class="card-header bg-white"><strong>Version history</strong></div><div class="list-group list-group-flush">{% for v in versions %}<div class="list-group-item d-flex justify-content-between align-items-center"><div><strong>v{{ "%03d"|format(v.version) }}</strong><div class="small text-secondary">{{ v.created_at }}<br>Saved by {{ v.editor }}</div></div><a class="btn btn-sm btn-outline-secondary" href="/campaigns/{{ campaign.campaign_id }}/versions/{{ v.version }}/download">Download</a></div>{% endfor %}</div></div></div></div>{% endblock %}

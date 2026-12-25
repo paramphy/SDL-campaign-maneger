@@ -330,18 +330,27 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
                 x = fractions[b] + 0.5 * fractions[c] + 0.5 * fractions[d]
                 y = (root3 / 2.0) * fractions[c] + (root3 / 6.0) * fractions[d]
                 z = root23 * fractions[d]
+                tetrahedral_plot = pd.DataFrame({
+                    "x": x, "y": y, "z": z,
+                    "experiment_id": composition_plot["experiment_id"],
+                })
+                for key in varied_stoichiometry:
+                    tetrahedral_plot[f"{element_labels[key]} atomic fraction"] = fractions[key]
+                    tetrahedral_plot[f"{element_labels[key]} coefficient"] = frame[key]
                 fig = px.scatter_3d(
-                    x=x, y=y, z=z,
-                    color=fractions[d],
-                    hover_name=composition_plot["experiment_id"],
-                    hover_data={
-                        element_labels[a]: fractions[a],
-                        element_labels[b]: fractions[b],
-                        element_labels[c]: fractions[c],
-                        element_labels[d]: fractions[d],
-                    },
+                    tetrahedral_plot,
+                    x="x", y="y", z="z",
+                    color=f"{element_labels[d]} atomic fraction",
+                    hover_name="experiment_id",
+                    hover_data=[
+                        f"{element_labels[key]} atomic fraction"
+                        for key in varied_stoichiometry
+                    ] + [
+                        f"{element_labels[key]} coefficient"
+                        for key in varied_stoichiometry
+                    ],
                     labels={"x": "Tetrahedral X", "y": "Tetrahedral Y", "z": "Tetrahedral Z",
-                            "color": f"{element_labels[d]} atomic fraction"},
+                            f"{element_labels[d]} atomic fraction": f"{element_labels[d]} atomic fraction"},
                     title="Quaternary composition space",
                 )
                 fig.update_layout(template="plotly_white")

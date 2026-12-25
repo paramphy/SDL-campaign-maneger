@@ -170,7 +170,7 @@ def form_to_config(f):
     created_raw=f.get("campaign_created_at","").strip()
     created_at=normalize_created_at(created_raw or None).isoformat(timespec="seconds").replace("+00:00","Z")
     process=make_process_code(methods, processing_enabled)
-    name=make_campaign_name(elements, methods, created_at, processing_enabled)
+    name=(f.get("campaign_name","").strip() if f.get("preserve_campaign_name")=="true" and f.get("campaign_name","").strip() else make_campaign_name(elements, methods, created_at, processing_enabled))
     if seed is None:
         seed=int(created_at.replace("-","").replace(":","").replace("T","").replace("Z","")[-9:])
     atmos=approved("atmosphere","atmospheres","Sulfur vapour")
@@ -198,7 +198,7 @@ def form_to_config(f):
       "synthesis":{"deposition":{"enabled":deposition_enabled,"method":dep_method if deposition_enabled else None,"substrate":substrate if deposition_enabled else None,"sample_geometry":geometry if deposition_enabled else None,"recipe_reference":txt("deposition_recipe") if deposition_enabled else None,"setpoints":{"combi":checked("deposition_combi")} if deposition_enabled else None},
         "post_processing":{"enabled":processing_enabled,"methods":methods if processing_enabled else [],"atmosphere":atmos if processing_enabled else None,"recipe_reference":txt("processing_recipe") if processing_enabled else None,"setpoints":{"flow":checked("rtp_flow"),"forced_cooling":checked("forced_cooling")} if processing_enabled else None}},
       "characterization":chars,
-      "naming":{"campaign_created_at":created_at,"process_code":process,"parameter_ranking":[],"selected_parameters":[]}}
+      "naming":{"campaign_created_at":created_at,"process_code":process,"preserve_campaign_name":f.get("preserve_campaign_name")=="true","parameter_ranking":[],"selected_parameters":[]}}
     def prune(x):
         if isinstance(x,dict): return {k:y for k,v in x.items() if (y:=prune(v)) is not None}
         if isinstance(x,list): return [y for v in x if (y:=prune(v)) is not None]
@@ -251,7 +251,7 @@ def dashboard(request: Request):
 @app.get("/campaigns/new", response_class=HTMLResponse)
 def new_page(request: Request):
     if not is_logged(request): return RedirectResponse("/login",303)
-    return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_created_at=now(),
+    return render(request,"campaign_form.html",mode="new",campaign=None,data={},selected=[],campaign_created_at=now(),preserve_campaign_name=False,
                   options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
 
 @app.post("/campaigns/preview-naming")
@@ -329,7 +329,7 @@ def edit_page(request: Request,cid:str):
     import yaml as y
     data=y.safe_load((Path(campaign["storage_path"])/"experiment_setup.yaml").read_text(encoding="utf-8")) or {}
     return render(request,"campaign_form.html",mode="edit",campaign=campaign,data=data,
-      selected=data.get("materials",{}).get("elements",[]),campaign_created_at=data.get("campaign",{}).get("created_at",campaign["created_at"]),options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,
+      selected=data.get("materials",{}).get("elements",[]),campaign_created_at=data.get("campaign",{}).get("created_at",campaign["created_at"]),preserve_campaign_name=bool(data.get("naming",{}).get("preserve_campaign_name", not data.get("campaign",{}).get("created_at"))),options=OPTIONS,available_elements=OPTIONS.get("available_elements") or [x[0] for x in ELEMENTS]+LANTHANIDES+ACTINIDES,elements=ELEMENTS,
       lanthanides=LANTHANIDES,actinides=ACTINIDES,lanthanide_names=LANTHANIDE_NAMES,actinide_names=ACTINIDE_NAMES,atomic_numbers=ATOMIC_NUMBERS,error=None)
 
 @app.post("/campaigns/{cid}/edit", response_class=HTMLResponse)

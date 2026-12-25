@@ -121,3 +121,19 @@ The tests cover campaign form serialization to schema version 2.0 and experiment
 generation, including the single-step RTP setpoint structure. Runtime databases,
 session secrets, logs, Python bytecode, and generated test campaigns are local
 files and are excluded from version control.
+
+
+## Automatic naming
+
+Campaign names are generated as `ELEMENTS_PROCESS_UTC-TIMESTAMP`, for example
+`Cu-Zn-S_SULF_20261225T084500Z`. The creation timestamp is persisted in the
+campaign YAML and reused when the campaign is reopened or edited. Supported
+process labels include `SULF`, `OX`, `SULF-OX`, `ANN`, and `ASDEP`.
+
+After sampling, the Campaign Manager ranks varying numerical scientific
+parameters by normalized relative range and uses the two highest-ranked values
+in each descriptive experiment name. The complete ranking is stored in the
+generation manifest and campaign naming metadata. Descriptive names are stored
+separately in each experiment YAML; stable `EXP_xxxx` IDs and folder names are
+unchanged. The deposition parameter is currently defined as `thickness_AD`,
+so names retain the `AD` unit marker rather than assuming nanometres.

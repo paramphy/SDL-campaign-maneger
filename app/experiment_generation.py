@@ -265,7 +265,6 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             normalized,
             dimensions=numeric_keys,
             color=numeric_keys[0],
-            hover_data=["experiment_id"],
             labels={key: key.replace("_", " ") for key in numeric_keys},
             title=f"Parallel coordinates — {len(rows)} experiments",
         )

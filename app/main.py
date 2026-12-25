@@ -347,8 +347,15 @@ def detail(request: Request,cid:str):
         except Exception: calphad_status={"status":"unknown"}
     manifest_file=Path(campaign["storage_path"])/"experiments"/"generation_manifest.yaml"
     manifest=yaml.safe_load(manifest_file.read_text(encoding="utf-8")) if manifest_file.exists() else None
+    plots_dir=Path(campaign["storage_path"])/"analysis"/"plots"
+    plot_files=[
+        {"filename": path.name, "title": path.stem.replace("_", " ").replace("-", " ").title()}
+        for path in sorted(plots_dir.glob("*.html"), key=lambda item: item.name.lower())
+        if path.is_file()
+    ] if plots_dir.is_dir() else []
     return render(request,"detail.html",campaign=campaign,versions=versions,yaml_text=text,
-                  can_edit=campaign["owner"]==request.session["user"],calphad_status=calphad_status,manifest=manifest)
+                  can_edit=campaign["owner"]==request.session["user"],calphad_status=calphad_status,
+                  manifest=manifest,plot_files=plot_files)
 
 @app.get("/campaigns/{cid}/edit", response_class=HTMLResponse)
 def edit_page(request: Request,cid:str):

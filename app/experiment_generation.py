@@ -114,6 +114,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
     exp_root = out / "experiments"
     exp_root.mkdir(parents=True, exist_ok=True)
     rows = []
+    experiment_payloads = []
     for i in range(n_samples):
         values = dict(constants)
         values.update({k: float(v[i]) for k, v in sampled.items()})
@@ -168,6 +169,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             "characterization": master.get("characterization", []),
             "campaign_definition": "../campaign_master.yaml",
         }
+        experiment_payloads.append(exp)
         row = {"experiment_id": exp["experiment_id"], **values,
                "post_processing_method": post["method"] or ""}
         rows.append(row)
@@ -178,7 +180,9 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         process = process_code(methods, bool(proc.get("enabled", False)))
     experiment_names, parameter_ranking = build_experiment_names(elements, process, rows)
     experiment_mapping = []
-    for index, (row, descriptive_name) in enumerate(zip(rows, experiment_names), start=1):
+    for index, (row, descriptive_name, experiment_data) in enumerate(
+        zip(rows, experiment_names, experiment_payloads), start=1
+    ):
         # The descriptive name is the directory name; the stable EXP_xxxx ID
         # remains in YAML and in the manifest for orchestration/task identity.
         if not descriptive_name or len(descriptive_name) > 180 or not all(
@@ -188,11 +192,11 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
         experiment_dir = exp_root / descriptive_name
         experiment_dir.mkdir(parents=True, exist_ok=False)
         row["experiment_name"] = descriptive_name
-        experiment["experiment_name"] = descriptive_name
-        experiment["campaign_name"] = master.get("campaign", {}).get("name")
+        experiment_data["experiment_name"] = descriptive_name
+        experiment_data["campaign_name"] = master.get("campaign", {}).get("name")
         experiment_file = experiment_dir / "experiment_setup.yaml"
         experiment_file.write_text(
-            yaml.safe_dump(experiment, sort_keys=False, allow_unicode=True),
+            yaml.safe_dump(experiment_data, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
         )
         experiment_mapping.append({

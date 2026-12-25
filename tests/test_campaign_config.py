@@ -52,3 +52,12 @@ def test_legacy_campaign_name_and_creation_time_survive_editing():
     assert config["campaign"]["name"] == "Old campaign label"
     assert config["campaign"]["created_at"] == "2026-12-25T08:45:00Z"
     assert config["naming"]["preserve_campaign_name"] is True
+
+
+def test_form_no_longer_requires_separate_areal_density_input():
+    fields = _valid_fields()
+    config = form_to_config(FormData(fields))
+    assert "areal_density" not in config["materials"]
+    assert config["experiment_design"]["parameters"]["thickness_AD"] == {
+        "vary": False, "value": 100.0
+    }

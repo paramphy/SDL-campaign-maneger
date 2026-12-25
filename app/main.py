@@ -361,6 +361,10 @@ async def edit(request: Request,cid:str):
     try:
         cfg=form_to_config(f)
         if cfg["campaign"]["id"] != cid: raise ValueError("Campaign ID cannot be changed.")
+        # A campaign's storage directory is its creation-time identity. Keep
+        # its descriptive name stable on edits so DB metadata and storage_path
+        # cannot drift apart or invalidate orchestration references.
+        cfg["campaign"]["name"] = campaign["campaign_name"]
         with db() as c:
             duplicate=c.execute("SELECT 1 FROM campaigns WHERE campaign_name=? AND campaign_id<>?",(cfg["campaign"]["name"],cid)).fetchone()
         if duplicate: raise ValueError("Another campaign already uses this generated name. Keep the current campaign name or use a distinct material/process combination.")

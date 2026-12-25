@@ -89,3 +89,15 @@ def test_metadata_booleans_and_identifiers_are_not_ranked():
         {"temperature_c": 600, "enabled": True, "experiment_id": "EXP_0002"},
     ])
     assert [item["parameter"] for item in ranked] == ["temperature_c"]
+
+
+def test_experiment_process_code_uses_the_actual_assigned_treatment():
+    names, _ = build_experiment_names(
+        ["Cu", "Zn", "S"], "SULF-OX",
+        [
+            {"post_processing_method": "Sulfurization", "duration_min": 10},
+            {"post_processing_method": "Oxidation", "duration_min": 20},
+        ],
+    )
+    assert names[0].startswith("Cu-Zn-S_SULF_")
+    assert names[1].startswith("Cu-Zn-S_OX_")

@@ -428,12 +428,14 @@ def run_campaign_calphad(request: Request, cid: str):
 @app.get("/campaigns/{cid}/plots/{filename}")
 def campaign_plot(request: Request, cid: str, filename: str):
     if not is_logged(request): return RedirectResponse("/login",303)
-    if not re.fullmatch(r"[A-Za-z0-9_-]+\.png", filename): raise HTTPException(404,"Plot not found.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:png|html)", filename): raise HTTPException(404,"Plot not found.")
     with db() as c: campaign=c.execute("SELECT * FROM campaigns WHERE campaign_id=?",(cid,)).fetchone()
     if not campaign: raise HTTPException(404,"Campaign not found.")
     p=Path(campaign["storage_path"])/"analysis"/"plots"/filename
     if not p.exists(): raise HTTPException(404,"Plot not generated yet.")
-    return Response(p.read_bytes(),media_type="image/png")
+    if filename.lower().endswith(".html"):
+        return Response(p.read_text(encoding="utf-8"), media_type="text/html; charset=utf-8")
+    return Response(p.read_bytes(), media_type="image/png")
 
 @app.get("/campaigns/{cid}/download")
 def download_latest(request: Request,cid:str):

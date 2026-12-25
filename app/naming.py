@@ -98,7 +98,9 @@ def build_experiment_names(elements, code, rows):
     selected = ranking[:2]
     names = []
     for index, row in enumerate(rows, 1):
-        parts = [elements_token(elements), code]
+        row_method = row.get("post_processing_method")
+        row_code = process_code([row_method], True) if row_method else code
+        parts = [elements_token(elements), row_code]
         for parameter in selected:
             parts.append(
                 f"{parameter['abbreviation']}{_format_value(row[parameter['parameter']])}{parameter['unit']}"

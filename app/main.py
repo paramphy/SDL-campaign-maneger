@@ -345,7 +345,7 @@ async def edit(request: Request,cid:str):
         if cfg["campaign"]["id"] != cid: raise ValueError("Campaign ID cannot be changed.")
         with db() as c:
             duplicate=c.execute("SELECT 1 FROM campaigns WHERE campaign_name=? AND campaign_id<>?",(cfg["campaign"]["name"],cid)).fetchone()
-        if duplicate: raise ValueError("Another campaign already uses this generated name. Refresh the naming timestamp before saving.")
+        if duplicate: raise ValueError("Another campaign already uses this generated name. Keep the current campaign name or use a distinct material/process combination.")
         with db() as c:
             current=c.execute("SELECT latest_version FROM campaigns WHERE campaign_id=?",(cid,)).fetchone()["latest_version"]
         version=int(current)+1; text=yaml_text(cfg); folder,vf=save_yaml(cid,version,text); atomic_write(folder / "campaign_master.yaml", text); timestamp=now()

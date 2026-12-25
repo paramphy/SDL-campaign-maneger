@@ -19,6 +19,8 @@ def test_campaign_name_uses_utc_and_preserves_original_timestamp():
     assert campaign_name(["Cu", "Zn", "S"], ["Sulfurization"], original) == expected
     offset_time = datetime(2026, 12, 25, 9, 45, tzinfo=timezone(timedelta(hours=1)))
     assert timestamp_token(offset_time) == "20261225T084500Z"
+    assert campaign_name(["Cu", "Zn"], ["Oxidation"], original) == "Cu-Zn-O_OX_20261225T084500Z"
+    assert campaign_name(["Cu", "Zn"], ["Sulfurization", "Oxidation"], original) == "Cu-Zn-S-O_SULF-OX_20261225T084500Z"
 
 
 @pytest.mark.parametrize(

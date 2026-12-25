@@ -1,4 +1,4 @@
-# SDL Campaign Manager – experiment design update
+# SDL Campaign Manager
 
 ## What changed
 
@@ -106,3 +106,18 @@ The generated experiment YAML places sampled values into
 `synthesis.deposition.setpoints` and
 `synthesis.post_processing.setpoints.steps[0]`. No retry counters or runtime
 execution fields are added to the campaign definition.
+
+
+## Tests
+
+Install the development dependencies and run the regression tests:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests cover campaign form serialization to schema version 2.0 and experiment
+generation, including the single-step RTP setpoint structure. Runtime databases,
+session secrets, logs, Python bytecode, and generated test campaigns are local
+files and are excluded from version control.

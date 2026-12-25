@@ -126,9 +126,12 @@ files and are excluded from version control.
 ## Automatic naming
 
 Campaign names are generated as `ELEMENTS_PROCESS_UTC-TIMESTAMP`, for example
-`Cu-Zn-S_SULF_20261225T084500Z`. The creation timestamp is persisted in the
-campaign YAML and reused when the campaign is reopened or edited. Supported
-process labels include `SULF`, `OX`, `SULF-OX`, `ANN`, and `ASDEP`.
+`Cu-Zn-S_SULF_20261225T084500Z`. The selected target elements retain the
+periodic-table selection order; sulfur (`S`) and oxygen (`O`) are appended to
+the descriptive material token for sulfurization and oxidation, respectively.
+The creation timestamp is persisted in the campaign YAML and reused when the
+campaign is reopened or edited. Supported process labels include `SULF`, `OX`,
+`SULF-OX`, `ANN`, and `ASDEP`.
 
 After sampling, the Campaign Manager ranks varying numerical scientific
 parameters by normalized relative range and uses the two highest-ranked values

@@ -177,7 +177,7 @@ def generate_experiments(master: dict, output_dir: Path, n_samples: int, seed: i
             "synthesis": {"deposition": deposition_output,
                           "post_processing": post},
             "characterization": master.get("characterization", []),
-            "campaign_definition": "../campaign_master.yaml",
+            "campaign_definition": "../../campaign_master.yaml",
         }
         experiment_payloads.append(exp)
         row = {"experiment_id": exp["experiment_id"], **values,

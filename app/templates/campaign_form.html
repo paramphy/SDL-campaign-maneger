@@ -29,10 +29,12 @@
 {% endfor %}
 {% block content %}
 <div class="mb-4"><a href="{% if mode == 'edit' %}/campaigns/{{ campaign.campaign_id }}{% else %}/{% endif %}" class="small text-decoration-none">← Back</a><h1 class="h3 mt-2">{% if mode == 'edit' %}Edit campaign{% else %}Create campaign{% endif %}</h1><p class="text-secondary">Saving creates a new immutable YAML version on the SMB share.</p></div>
-<form method="post" action="{% if mode == 'edit' %}/campaigns/{{ campaign.campaign_id }}/edit{% else %}/campaigns/new{% endif %}">
+<form id="campaign-form" method="post" action="{% if mode == 'edit' %}/campaigns/{{ campaign.campaign_id }}/edit{% else %}/campaigns/new{% endif %}">
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-semibold">1. Campaign information</div><div class="card-body row g-3">
 <div class="col-md-4"><label class="form-label">Campaign ID *</label><input class="form-control" name="campaign_id" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,79}" value="{{ campaign.campaign_id if mode=='edit' else camp.get('id','') }}" {% if mode=='edit' %}readonly{% endif %}></div>
-<div class="col-md-8"><label class="form-label">Campaign name *</label><input class="form-control" name="campaign_name" required value="{{ campaign.campaign_name if mode=='edit' else camp.get('name','') }}"></div>
+<input type="hidden" name="campaign_created_at" value="{{ campaign_created_at }}">
+<div class="col-md-8"><label class="form-label">Campaign name</label><input class="form-control" id="campaign-name-preview" name="campaign_name" readonly value="{{ campaign.campaign_name if mode=='edit' else camp.get('name','') }}"><div class="form-text">Generated from the selected elements, processing method and original UTC creation time.</div></div>
+<div class="col-12"><div class="border rounded p-3 bg-light" id="naming-preview" aria-live="polite"><div class="fw-semibold mb-1">Naming preview</div><div class="small text-secondary" id="naming-preview-status">Complete the material and process selections to preview names.</div><div class="mt-2 small" id="naming-preview-ranking"></div><details class="mt-2" id="naming-preview-names" hidden><summary class="small fw-semibold">Generated experiment names</summary><ol class="small mt-2 mb-0" id="naming-preview-list"></ol></details></div></div>
 <div class="col-md-6"><label class="form-label">Researcher / group</label><input class="form-control" name="researcher" value="{{ camp.get('researcher','') }}"></div>
 <div class="col-12"><label class="form-label">Scientific objective</label><textarea class="form-control" name="objective" rows="2">{{ camp.get('objective','') }}</textarea></div>
 </div></div>
